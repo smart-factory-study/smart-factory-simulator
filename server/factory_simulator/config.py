@@ -140,6 +140,38 @@ class TemperatureConfig(_Model):
     noise_c: NonNegative
 
 
+# 02-server-core.md 5절
+class LineConfig(_Model):
+    initial_conveyor: Literal["RUNNING", "STOPPED"]
+    initial_fault_level: int = Field(ge=0, le=10)
+    spawn_period_s: float = Field(gt=0)
+    belt_speed_mps: float = Field(gt=0)
+    inflight_timeout_s: float = Field(gt=0)
+    status_period_s: float = Field(gt=0)
+    tick_s: float = Field(gt=0)
+
+
+# 04-products.md 3절
+class DefectTypeWeights(_Model):
+    """유형 순서(scratch, dent, contamination)가 추첨 순서다."""
+
+    scratch: NonNegative
+    dent: NonNegative
+    contamination: NonNegative
+
+
+class DefectsConfig(_Model):
+    p_min: float = Field(ge=0, le=1)
+    p_max: float = Field(ge=0, le=1)
+    type_weights: DefectTypeWeights
+    margin_m: NonNegative
+
+
+# 04-products.md 4절
+class ChipConfig(_Model):
+    size_m: Annotated[list[Annotated[float, Field(gt=0)]], Field(min_length=3, max_length=3)]
+
+
 class Config(_Model):
     seed: int = Field(ge=0, le=2**64 - 1)
     http: HttpConfig
@@ -150,6 +182,9 @@ class Config(_Model):
     bearing: BearingConfig
     vibration: VibrationConfig
     temperature: TemperatureConfig
+    line: LineConfig
+    defects: DefectsConfig
+    chip: ChipConfig
 
     _sha256: str = PrivateAttr(default="")
 
@@ -188,6 +223,12 @@ def cross_check_errors(config: Config) -> list[str]:
             f"bearing.ball_diameter_mm: {bearing.ball_diameter_mm}는 bearing.pitch_diameter_mm"
             f"({bearing.pitch_diameter_mm})보다 작아야 한다"
         )
+    defects = config.defects
+    if defects.p_min > defects.p_max:
+        errors.append(f"defects.p_min: {defects.p_min}는 defects.p_max({defects.p_max}) 이하여야 한다")
+    weights = defects.type_weights
+    if weights.scratch + weights.dent + weights.contamination <= 0:
+        errors.append("defects.type_weights: 합이 0보다 커야 한다")
     return errors
 
 

@@ -1,12 +1,12 @@
 task: SRV-3
-phase: plan
+phase: execute
 base_commit: e1217cc3e43f7216a5c39d9a9f9dfb9ca7f53a36
 started_at: '2026-09-25T17:56:18Z'
 steps:
 - do: 설정 line·defects·chip 절을 config/default.yaml과 pydantic 모델, test_config 기대 dict에
     추가
   check: server/.venv/bin/python -m pytest -q server/tests/test_config.py
-  done: false
+  done: true
 - do: 'state.py: LineState, InFlight, 상태 전이(02 4절), 파생 필드, listener 변경 알림 + test_state.py'
   check: A1
   done: false
@@ -28,4 +28,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 1: 설정 절 추가'
+next_action: 'step 2: state.py LineState와 test_state.py'
