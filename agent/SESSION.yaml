@@ -26,7 +26,8 @@ steps:
   note: tests/ws.test.ts(주소·재연결 간격)도 추가했다
 - do: 'agent/config.yaml verify에 {name: web, run: make web-check} 추가, validate.py --remote'
   check: A5
-  done: false
+  done: true
+  note: 'make web-check: node_modules 없이 4.2초(npm 캐시 있음), 설치 뒤 1.0초. validate.py --remote 통과'
 attempts: {}
 evidence: {}
-next_action: 'step 7: agent/config.yaml verify에 web 추가'
+next_action: agent.py verify
