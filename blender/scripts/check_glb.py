@@ -278,6 +278,45 @@ def check_nodes(glb, model):
                 errors.append(f"'{name}'의 부모가 '{parent_name}'다. '{spec['parent']}'여야 한다")
             if root is not None and i not in reachable:
                 errors.append(f"'{name}'가 루트 '{root_name}' 아래에 없다")
+    errors += check_shaking(glb, model)
+    return errors
+
+
+def subtree(glb, index):
+    out = [index]
+    for c in glb.nodes[index].get("children", []):
+        out += subtree(glb, c)
+    return out
+
+
+def mesh_floor(glb, index):
+    """노드 메시의 월드 최저 높이(glTF y). 메시가 없으면 None."""
+    node = glb.nodes[index]
+    if "mesh" not in node:
+        return None
+    b = glb.mesh_local_bounds(node["mesh"])
+    if b is None:
+        return None
+    return b[0][1] + glb.world_translation(index)[1]
+
+
+def check_shaking(glb, model):
+    """흔드는 노드(contract.SHAKING)의 자손 메시는 바닥에 닿지 않고, 바닥 고정부는 그 밖에 있다(D3)."""
+    errors = []
+    tol = contract.FLOOR_TOLERANCE
+    for name in contract.SHAKING.get(model, []):
+        found = [i for i, n in enumerate(glb.nodes) if n.get("name") == name]
+        if not found:
+            continue  # 노드가 없다는 오류는 위에서 낸다
+        inside = set(subtree(glb, found[0]))
+        floors = {i: mesh_floor(glb, i) for i in range(len(glb.nodes))}
+        touching = sorted(glb.nodes[i].get("name", f"#{i}") for i in inside
+                          if floors[i] is not None and floors[i] <= tol)
+        if touching:
+            errors.append(f"흔드는 노드 '{name}' 아래 메시가 바닥에 닿는다: {touching}. 바닥 고정부는 '{name}' 밖에 둔다(D3)")
+        fixed = [i for i, f in floors.items() if f is not None and i not in inside and abs(f) <= tol]
+        if not fixed:
+            errors.append(f"'{name}' 밖에 바닥에 닿는 고정부 메시가 없다(D3)")
     return errors
 
 
