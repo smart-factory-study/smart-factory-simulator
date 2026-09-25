@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Factory Simulator</title>
+  </head>
+  <body>
+    <div class="app" id="app">
+      <header class="app-top">
+        <div class="app-title">DRAM 패키징 라인 · Factory Simulator</div>
+        <div class="chips-row">
+          <span class="pill unknown" id="pill-conveyor"><span class="dot"></span>컨베이어 <b id="conveyor-text">—</b></span>
+          <span class="pill stopped" id="pill-server"><span class="dot"></span>server <b id="server-text">끊김</b></span>
+          <span class="pill stopped" id="pill-mqtt"><span class="dot"></span>MQTT <b id="mqtt-text">끊김</b></span>
+        </div>
+      </header>
+
+      <div class="grid">
+        <section class="box viewport" aria-label="3D 생산라인">
+          <div class="box-label">3D 생산라인</div>
+          <div class="stage" id="stage">
+            <div class="stage-canvas" id="stage-canvas"></div>
+            <div class="stopped-band" id="stopped-band" hidden>정지됨 · Conveyor Control STOP</div>
+            <div class="stage-foot"><span id="spawn-caption">칩 1개 / 2초</span><span>결함은 장비 통과 뒤에 보임</span></div>
+            <div class="overlay" id="overlay" hidden>
+              <div class="overlay-body">
+                <p id="overlay-text"></p>
+                <button type="button" id="overlay-button" hidden>이 탭에서 다시 시작</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="side">
+          <section class="box" aria-label="Fault Level">
+            <div class="box-label">Fault Level</div>
+            <div class="fault-row">
+              <label for="fault">장비 결함 수준</label>
+              <span class="fault-val" id="fault-val">—</span>
+            </div>
+            <input type="range" id="fault" min="0" max="10" step="1" value="0">
+            <div class="scale"><span>0</span><span>5</span><span>10</span></div>
+            <dl class="kv">
+              <dt>진동 심각도 s</dt><dd id="severity">—</dd>
+              <dt>불량 확률 p</dt><dd id="probability">—</dd>
+            </dl>
+            <p class="hint">시뮬레이터 내부 값입니다. 개별 칩의 불량 여부는 화면에 표시하지 않습니다.</p>
+          </section>
+
+          <section class="box" aria-label="라인 상태">
+            <div class="box-label">라인 상태</div>
+            <dl class="kv kv-top">
+              <dt>모터</dt><dd id="motor-rpm">—</dd>
+              <dt>투입</dt><dd id="n-spawned">—</dd>
+              <dt>이미지 저장·발행</dt><dd id="n-created">—</dd>
+              <dt>처리 중 (in_flight)</dt><dd id="n-in-flight">—</dd>
+              <dt>만료</dt><dd id="n-expired">—</dd>
+              <dt class="upload-failed" hidden>업로드 실패</dt><dd class="upload-failed" id="n-upload-failed" hidden>0</dd>
+            </dl>
+          </section>
+        </div>
+      </div>
+
+      <section class="box" aria-label="최근 제품 이미지">
+        <div class="box-label">최근 생산한 제품 이미지 (검사 카메라)</div>
+        <div class="thumbs" id="thumbs"></div>
+      </section>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
