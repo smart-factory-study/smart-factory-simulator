@@ -1,0 +1,654 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factory Simulator 와이어프레임</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --paper: #f3f5f4;
+    --panel: #ffffff;
+    --ink: #1f2427;
+    --muted: #5d676c;
+    --line: #a9b3b6;
+    --hair: #d6dcdd;
+    --note: #0f7a83;
+    --note-soft: #e1f0f1;
+    --run: #2f7d4a;
+    --stop: #b3412e;
+    --belt: #e7eaea;
+    --chip: #2b3033;
+    --defect: #d9dfe0;
+    --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --paper: #16191b;
+      --panel: #1e2225;
+      --ink: #e4e8e9;
+      --muted: #99a3a7;
+      --line: #56626a;
+      --hair: #333b40;
+      --note: #5cc3cb;
+      --note-soft: #173236;
+      --run: #6cc38b;
+      --stop: #e2826f;
+      --belt: #2a3034;
+      --chip: #c9d0d3;
+      --defect: #1e2225;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #16191b;
+    --panel: #1e2225;
+    --ink: #e4e8e9;
+    --muted: #99a3a7;
+    --line: #56626a;
+    --hair: #333b40;
+    --note: #5cc3cb;
+    --note-soft: #173236;
+    --run: #6cc38b;
+    --stop: #e2826f;
+    --belt: #2a3034;
+    --chip: #c9d0d3;
+    --defect: #1e2225;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 28px 20px 48px;
+    display: grid;
+    gap: 22px;
+  }
+  header.intro { display: grid; gap: 6px; }
+  header.intro h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  header.intro p { margin: 0; color: var(--muted); max-width: 70ch; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  /* wireframe control bar (outside the product UI) */
+  .demo-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px dashed var(--note);
+    background: var(--note-soft);
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  .demo-bar strong { color: var(--note); font-weight: 600; }
+  .demo-bar button {
+    font: inherit;
+    padding: 5px 12px;
+    border-radius: 4px;
+    border: 1px solid var(--note);
+    background: var(--panel);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .demo-bar button[aria-pressed="true"] { background: var(--note); color: var(--panel); }
+  .demo-bar button:focus-visible, input:focus-visible { outline: 2px solid var(--note); outline-offset: 2px; }
+
+  /* mock browser */
+  .browser {
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+    overflow: hidden;
+  }
+  .browser-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1.5px solid var(--line);
+  }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--line); display: block; }
+  .url {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 10px;
+    border: 1px solid var(--hair);
+    border-radius: 999px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .app { padding: 14px; display: grid; gap: 14px; }
+  .app-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .app-title { font-weight: 600; font-size: 15px; }
+  .chips-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--run); }
+  .pill.stopped .dot { background: var(--stop); }
+  .pill b { color: var(--ink); font-weight: 500; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 14px;
+  }
+  @media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+  .box {
+    border: 1.5px solid var(--line);
+    border-radius: 6px;
+    padding: 12px;
+    position: relative;
+    min-width: 0;
+  }
+  .box-label {
+    font-size: 11px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  /* 3D viewport placeholder */
+  .viewport {
+    background:
+      linear-gradient(135deg, transparent 49.6%, var(--hair) 49.6%, var(--hair) 50.4%, transparent 50.4%),
+      linear-gradient(45deg, transparent 49.6%, var(--hair) 49.6%, var(--hair) 50.4%, transparent 50.4%);
+    background-color: var(--panel);
+  }
+  .stage-scroll { overflow-x: auto; }
+  .stage {
+    position: relative;
+    height: 230px;
+    min-width: 560px;
+    background: var(--panel);
+    border: 1px dashed var(--hair);
+    border-radius: 4px;
+  }
+  .belt {
+    position: absolute;
+    left: 2%;
+    right: 2%;
+    top: 132px;
+    height: 34px;
+    background: repeating-linear-gradient(90deg, var(--belt) 0 14px, transparent 14px 16px);
+    border-top: 1.5px solid var(--line);
+    border-bottom: 1.5px solid var(--line);
+  }
+  .station {
+    position: absolute;
+    top: 30px;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .station .shape {
+    border: 1.5px solid var(--ink);
+    border-radius: 4px;
+    background: var(--panel);
+  }
+  .st-in { left: 1%; }
+  .st-in .shape { width: 46px; height: 60px; border-style: dashed; }
+  .st-eq { left: 40%; width: 16%; }
+  .st-eq .shape {
+    width: 100%;
+    height: 82px;
+    display: grid;
+    place-items: center;
+    --amp: 0px;
+  }
+  .running .st-eq .shape { animation: shake .12s linear infinite; }
+  @keyframes shake {
+    0% { transform: translate(0, 0); }
+    25% { transform: translate(var(--amp), calc(var(--amp) * -0.5)); }
+    50% { transform: translate(calc(var(--amp) * -1), 0); }
+    75% { transform: translate(calc(var(--amp) * 0.5), var(--amp)); }
+    100% { transform: translate(0, 0); }
+  }
+  .spindle {
+    width: 34px; height: 34px;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    border-top-color: transparent;
+  }
+  .running .spindle { animation: spin .6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .st-cam { left: 76%; }
+  .st-cam .shape {
+    width: 38px; height: 28px;
+    position: relative;
+  }
+  .st-cam .shape::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    width: 0; height: 0;
+    transform: translateX(-50%);
+    border-left: 22px solid transparent;
+    border-right: 22px solid transparent;
+    border-top: 62px solid var(--note-soft);
+  }
+  .st-cam.flash .shape { background: var(--note); }
+  .st-out { right: 1%; }
+  .st-out .shape { width: 46px; height: 60px; border-style: dashed; }
+  .sensor-tag {
+    position: absolute;
+    left: calc(40% + 2px);
+    top: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .chip {
+    position: absolute;
+    top: 139px;
+    width: 26px;
+    height: 20px;
+    margin-left: -13px;
+    border-radius: 2px;
+    background: var(--chip);
+    overflow: hidden;
+  }
+  .mark { position: absolute; display: none; }
+  .d-scratch .m-scratch, .d-dent .m-dent, .d-contam .m-contam { display: block; }
+  .m-scratch { left: 3px; right: 3px; top: 9px; height: 2px; background: var(--defect); transform: rotate(-22deg); }
+  .m-dent { left: 8px; top: 5px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--defect); }
+  .m-contam { left: 12px; top: 3px; width: 10px; height: 7px; border-radius: 50% 40% 60% 45%; background: var(--defect); }
+
+  .stage-foot {
+    position: absolute;
+    left: 2%;
+    right: 2%;
+    bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--panel) 72%, transparent);
+    font-weight: 500;
+    text-align: center;
+    padding: 0 16px;
+  }
+
+  /* side panels */
+  .side { display: grid; gap: 14px; align-content: start; }
+  .fault-row { display: flex; align-items: baseline; justify-content: space-between; }
+  .fault-val { font-family: var(--mono); font-size: 28px; font-weight: 500; }
+  input[type="range"] { width: 100%; accent-color: var(--ink); }
+  .scale { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 10px 0 0; }
+  dl.kv dt { color: var(--muted); font-size: 12px; }
+  dl.kv dd { margin: 0; text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+
+  /* product images */
+  .thumbs {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 640px) { .thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .thumb { display: grid; gap: 4px; }
+  .thumb .img {
+    aspect-ratio: 1;
+    max-width: 100%;
+    border: 1.5px solid var(--line);
+    border-radius: 4px;
+    position: relative;
+    display: grid;
+    place-items: center;
+    background: var(--belt);
+  }
+  .thumb .img .chip { position: relative; top: auto; margin: 0; width: 56%; height: 44%; }
+  .thumb .img .m-scratch { top: 45%; height: 3px; }
+  .thumb .img .m-dent { left: 32%; top: 22%; width: 30%; height: 42%; }
+  .thumb .img .m-contam { left: 46%; top: 16%; width: 36%; height: 32%; }
+  .thumb.empty .img { border-style: dashed; background: transparent; }
+  .thumb span { font-family: var(--mono); font-size: 11px; color: var(--muted); text-align: center; }
+
+  /* annotation pins */
+  .pin {
+    position: absolute;
+    top: -10px;
+    right: -8px;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: var(--note);
+    color: var(--panel);
+    font-size: 11px;
+    font-weight: 600;
+    display: grid;
+    place-items: center;
+    z-index: 2;
+  }
+
+  /* notes and system panel */
+  .lower {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 22px;
+  }
+  @media (max-width: 820px) { .lower { grid-template-columns: minmax(0, 1fr); } }
+  .lower h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+  ol.notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  ol.notes li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; }
+  ol.notes .pin { position: static; }
+  ol.notes p { margin: 0; }
+  ol.notes .ref { font-family: var(--mono); font-size: 12px; color: var(--note); }
+  .sys { border: 1.5px dashed var(--line); border-radius: 6px; padding: 12px; }
+  .sys p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+  .flows { display: grid; gap: 8px; }
+  .flow {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    gap: 8px;
+    align-items: start;
+    padding-top: 8px;
+    border-top: 1px solid var(--hair);
+  }
+  .flow .dir { font-family: var(--mono); color: var(--note); }
+  .flow code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+  .flow small { display: block; color: var(--muted); font-size: 12px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .running .st-eq .shape, .running .spindle { animation: none; }
+  }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>Factory Simulator 완성 화면 와이어프레임</h1>
+    <p><span class="mono">docs/ARCHITECTURE.md</span> 초안(<span class="mono">56e746b</span>)대로 완성하면 맥북 브라우저에 보일 화면입니다. 칩 이동, Fault Level 반응, STOP 명령 처리는 문서 규칙대로 동작하도록 흉내 냈습니다. 숫자 옆 표시는 아래 설명과 문서 절 번호로 이어집니다.</p>
+  </header>
+
+  <div class="demo-bar" role="group" aria-label="와이어프레임 조작">
+    <strong>와이어프레임 조작</strong>
+    <span>실제 화면에는 없는 버튼입니다. Operations가 보내는 명령을 흉내 냅니다.</span>
+    <button type="button" id="btn-start" aria-pressed="true">START 명령</button>
+    <button type="button" id="btn-stop" aria-pressed="false">STOP 명령 (Interlock)</button>
+    <button type="button" id="btn-hide" aria-pressed="false">탭 숨김 상태</button>
+  </div>
+
+  <div class="browser">
+    <div class="browser-bar">
+      <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="url">http://localhost:8000</div>
+    </div>
+
+    <div class="app" id="app">
+      <div class="app-top">
+        <div class="app-title">DRAM 패키징 라인 · Factory Simulator</div>
+        <div class="chips-row">
+          <span class="pill" id="pill-conv"><span class="dot"></span>컨베이어 <b id="conv-text">RUNNING</b></span>
+          <span class="pill"><span class="dot"></span>server 연결됨</span>
+        </div>
+      </div>
+
+      <div class="grid">
+        <section class="box viewport" aria-label="3D 생산라인">
+          <span class="pin">1</span>
+          <div class="box-label">3D 생산라인 (Three.js 씬 자리)</div>
+          <div class="stage-scroll">
+            <div class="stage running" id="stage">
+              <div class="sensor-tag">motor01 · 진동 센서</div>
+              <div class="station st-in"><div class="shape"></div>투입</div>
+              <div class="station st-eq"><div class="shape" id="eq"><div class="spindle"></div></div>연마·세정 장비</div>
+              <div class="station st-cam" id="cam"><div class="shape"></div>검사 카메라</div>
+              <div class="station st-out"><div class="shape"></div>배출</div>
+              <div class="belt"></div>
+              <div id="chips"></div>
+              <div class="stage-foot"><span>칩 1개 / 2초</span><span>결함은 장비 통과 뒤에 보임</span></div>
+              <div class="overlay" id="overlay" hidden>탭이 숨겨진 동안에는 칩을 투입하지 않습니다</div>
+            </div>
+          </div>
+        </section>
+
+        <div class="side">
+          <section class="box" aria-label="Fault Level">
+            <span class="pin">2</span>
+            <div class="box-label">Fault Level</div>
+            <div class="fault-row">
+              <label for="fault">장비 결함 수준</label>
+              <span class="fault-val" id="fault-val">3</span>
+            </div>
+            <input type="range" id="fault" min="0" max="10" step="1" value="3">
+            <div class="scale"><span>0</span><span>5</span><span>10</span></div>
+            <dl class="kv">
+              <dt>진동 심각도 s</dt><dd id="sev">0.21</dd>
+              <dt>불량 확률 p</dt><dd id="prob">4.5%</dd>
+            </dl>
+            <p class="hint">시뮬레이터 내부 값입니다. 개별 칩의 불량 여부는 화면에 표시하지 않습니다.</p>
+          </section>
+
+          <section class="box" aria-label="라인 상태">
+            <span class="pin">3</span>
+            <div class="box-label">라인 상태</div>
+            <dl class="kv" style="margin-top:0">
+              <dt>모터</dt><dd id="rpm">1,800 RPM</dd>
+              <dt>투입</dt><dd id="n-spawn">0</dd>
+              <dt>이미지 저장·발행</dt><dd id="n-pub">0</dd>
+              <dt>처리 중 (in_flight)</dt><dd id="n-flight">0</dd>
+            </dl>
+          </section>
+        </div>
+      </div>
+
+      <section class="box" aria-label="최근 제품 이미지">
+        <span class="pin">4</span>
+        <div class="box-label">최근 생산한 제품 이미지 (검사 카메라)</div>
+        <div class="thumbs" id="thumbs"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="lower">
+    <section>
+      <h2>화면 설명</h2>
+      <ol class="notes">
+        <li><span class="pin">1</span><p><span class="ref">§4.1 · §4.2</span><br>투입 → 컨베이어 → 연마·세정 장비 → 검사 카메라 → 배출 순서입니다. 불량은 투입 시점의 severity로 server가 정하고, 결함(긁힘·찍힘·오염)은 장비를 지난 뒤에만 그립니다. 진동이 클수록 장비가 크게 흔들립니다.</p></li>
+        <li><span class="pin">2</span><p><span class="ref">§4.3</span><br>Fault Level은 이 화면에서만 바꿉니다. 결함 성분 진폭을 거쳐 진동 심각도 s가 되고, 불량 확률은 <span class="mono">p = 0.02 + 0.58 × s²</span>입니다. 10에서 60%입니다.</p></li>
+        <li><span class="pin">3</span><p><span class="ref">§5</span><br>server의 LineState를 WebSocket으로 받아 보여 줍니다. STOP을 받으면 모터가 0 RPM이 되고 칩이 제자리에 멈춥니다. 화면에는 정지 버튼이 없습니다. 정지는 Operations의 명령으로만 합니다(§6.3).</p></li>
+        <li><span class="pin">4</span><p><span class="ref">§6.2</span><br>칩이 카메라 위치에 오면 브라우저가 JPEG를 만들어 server로 올리고, server가 저장한 뒤 Product Created를 발행합니다. 저장된 이미지를 다시 받아 보여 주며, 불량 판정은 하지 않습니다(Vision의 몫).</p></li>
+      </ol>
+    </section>
+
+    <aside class="sys" aria-label="화면 밖에서 일어나는 일">
+      <h2>화면 밖에서 server가 하는 일</h2>
+      <p>브라우저에는 보이지 않지만 같은 컨테이너의 server가 MQTT와 Image Storage로 내보내는 것들입니다. Topic 이름은 계약 후보이며 아직 확정되지 않았습니다.</p>
+      <div class="flows">
+        <div class="flow"><span class="dir">→</span><div><code>factory/sensor/motor01/vibration</code><small>0.1초마다 3축 1,000샘플 (10 kHz, 약 28 KB). 브라우저를 닫아도 계속 발행</small></div></div>
+        <div class="flow"><span class="dir">→</span><div><code>factory/product/created</code><small>이미지 저장(rename) 뒤 {product_id, timestamp, image_path}</small></div></div>
+        <div class="flow"><span class="dir">→</span><div><code>factory/line/status</code><small>상태가 바뀔 때와 1초마다. 컨베이어, Fault Level, 생산 진행</small></div></div>
+        <div class="flow"><span class="dir">←</span><div><code>factory/control/conveyor</code><small>Operations의 START/STOP 명령 구독</small></div></div>
+        <div class="flow"><span class="dir">▣</span><div><code>/data/products/P-00000001.jpg</code><small>named volume. Vision이 같은 볼륨에서 읽음</small></div></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function () {
+  var TYPES = ["d-scratch", "d-dent", "d-contam"];
+  var START = 0.04, EQ_END = 0.56, CAM = 0.78, END = 0.97;
+  var SPEED = 0.08;      // stage width per second
+  var SPAWN_EVERY = 2;   // seconds
+
+  var stage = document.getElementById("stage");
+  var chipsEl = document.getElementById("chips");
+  var cam = document.getElementById("cam");
+  var eq = document.getElementById("eq");
+  var overlay = document.getElementById("overlay");
+  var thumbsEl = document.getElementById("thumbs");
+  var faultEl = document.getElementById("fault");
+
+  var st = { running: true, hidden: false, fault: 3, s: 0, p: 0, seq: 0, pub: 0, timer: SPAWN_EVERY, chips: [], thumbs: [] };
+
+  function pad(n) { return "P-" + String(n).padStart(8, "0"); }
+  function chipHTML(extra) {
+    return '<div class="chip ' + (extra || "") + '"><span class="mark m-scratch"></span><span class="mark m-dent"></span><span class="mark m-contam"></span></div>';
+  }
+
+  function updateFault() {
+    st.fault = Number(faultEl.value);
+    st.s = Math.pow(st.fault / 10, 1.3);
+    st.p = 0.02 + 0.58 * st.s * st.s;
+    document.getElementById("fault-val").textContent = st.fault;
+    document.getElementById("sev").textContent = st.s.toFixed(2);
+    document.getElementById("prob").textContent = (st.p * 100).toFixed(1) + "%";
+    eq.style.setProperty("--amp", (0.4 + st.s * 3.2).toFixed(2) + "px");
+  }
+
+  function renderThumbs() {
+    var html = "";
+    for (var i = 0; i < 6; i++) {
+      var t = st.thumbs[i];
+      if (t) {
+        html += '<div class="thumb"><div class="img">' + chipHTML(t.defect ? t.type : "") + '</div><span>' + t.id + '</span></div>';
+      } else {
+        html += '<div class="thumb empty"><div class="img"></div><span>—</span></div>';
+      }
+    }
+    thumbsEl.innerHTML = html;
+  }
+
+  function renderCounts() {
+    document.getElementById("n-spawn").textContent = st.seq;
+    document.getElementById("n-pub").textContent = st.pub;
+    document.getElementById("n-flight").textContent = st.seq - st.pub;
+    document.getElementById("rpm").textContent = st.running ? "1,800 RPM" : "0 RPM";
+    document.getElementById("conv-text").textContent = st.running ? "RUNNING" : "STOPPED";
+    document.getElementById("pill-conv").classList.toggle("stopped", !st.running);
+    stage.classList.toggle("running", st.running);
+    overlay.hidden = !st.hidden;
+  }
+
+  function spawn() {
+    st.seq += 1;
+    var el = document.createElement("div");
+    el.innerHTML = chipHTML();
+    el = el.firstChild;
+    chipsEl.appendChild(el);
+    st.chips.push({
+      id: pad(st.seq),
+      x: START,
+      defect: Math.random() < st.p,
+      type: TYPES[Math.floor(Math.random() * TYPES.length)],
+      shown: false,
+      captured: false,
+      el: el
+    });
+  }
+
+  function capture(c) {
+    c.captured = true;
+    st.pub += 1;
+    st.thumbs.unshift({ id: c.id, defect: c.defect, type: c.type });
+    st.thumbs = st.thumbs.slice(0, 6);
+    renderThumbs();
+    cam.classList.add("flash");
+    setTimeout(function () { cam.classList.remove("flash"); }, 160);
+  }
+
+  var last = null;
+  function tick(now) {
+    if (last === null) last = now;
+    var dt = Math.min((now - last) / 1000, 0.1);
+    last = now;
+
+    if (st.running) {
+      if (!st.hidden) {
+        st.timer += dt;
+        if (st.timer >= SPAWN_EVERY) { st.timer -= SPAWN_EVERY; spawn(); }
+      }
+      for (var i = st.chips.length - 1; i >= 0; i--) {
+        var c = st.chips[i];
+        if (st.hidden) break;
+        c.x += SPEED * dt;
+        if (!c.shown && c.x >= EQ_END) {
+          c.shown = true;
+          if (c.defect) c.el.classList.add(c.type);
+        }
+        if (!c.captured && c.x >= CAM) capture(c);
+        if (c.x >= END) { c.el.remove(); st.chips.splice(i, 1); continue; }
+        c.el.style.left = (c.x * 100) + "%";
+      }
+    }
+    renderCounts();
+    requestAnimationFrame(tick);
+  }
+
+  function setPressed(id) {
+    ["btn-start", "btn-stop"].forEach(function (b) {
+      document.getElementById(b).setAttribute("aria-pressed", String(b === id));
+    });
+  }
+  document.getElementById("btn-start").addEventListener("click", function () { st.running = true; setPressed("btn-start"); });
+  document.getElementById("btn-stop").addEventListener("click", function () { st.running = false; setPressed("btn-stop"); });
+  document.getElementById("btn-hide").addEventListener("click", function (e) {
+    st.hidden = !st.hidden;
+    e.currentTarget.setAttribute("aria-pressed", String(st.hidden));
+  });
+  faultEl.addEventListener("input", updateFault);
+
+  updateFault();
+  // start with a few chips already on the belt so the first frame shows a working line
+  for (var k = 0; k < 9; k++) {
+    spawn();
+    var c = st.chips[st.chips.length - 1];
+    c.x = START + (8 - k) * SPEED * SPAWN_EVERY;
+    if (c.x >= EQ_END) { c.shown = true; if (c.defect) c.el.classList.add(c.type); }
+    if (c.x >= CAM) capture(c);
+    if (c.x >= END) { c.el.remove(); st.chips.pop(); continue; }
+    c.el.style.left = (c.x * 100) + "%";
+  }
+  renderThumbs();
+  requestAnimationFrame(tick);
+})();
+</script>
