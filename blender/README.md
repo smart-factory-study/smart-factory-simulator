@@ -22,6 +22,8 @@
 ```text
 blender/
 ├─ README.md          # 이 문서
+├─ docs/
+│  └─ ASSET_PLAN.md   # 모델 전체의 작업 계획과 공용 기준 (치수, 노드 이름, 검사)
 ├─ scripts/           # 모델 생성 스크립트 (bpy). 모델의 원본이다
 │  └─ <model>.py
 ├─ exports/           # 스크립트가 만든 glTF 바이너리. web이 불러온다
