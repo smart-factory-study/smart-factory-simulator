@@ -18,7 +18,8 @@ steps:
   done: true
 - do: app.py create_app(config, publisher, clock)과 lifespan(9절 1·2·8번), /healthz, __main__.py serve
   check: A4
-  done: false
+  done: true
+  note: Publisher 프로토콜과 NullPublisher를 factory_simulator/publisher.py에 두었다(spec 02 2절 트리에 없음, 02 2절에 한 줄 보충). SRV-6 전까지 serve는 NullPublisher로 기동
 - do: tests/conftest.py(FakeClock, FakePublisher, tmp_image_root, app_client)와 테스트
   check: A1
   done: false
@@ -27,4 +28,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: step 5 app.py·/healthz·serve 기동 확인(A4)
+next_action: step 6 conftest.py와 앱 테스트
