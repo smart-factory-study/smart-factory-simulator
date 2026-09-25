@@ -14,7 +14,8 @@ steps:
   done: true
 - do: 'check_glb.py: 3.4절 1~9번 검사, --glb, --same(sha256 먼저, 아니면 D-32 정규화 비교)'
   check: A2, A4
-  done: false
+  done: true
+  note: --assembly는 ASSET-4 범위라 넣지 않았다. 정규화 비교는 노드 순서·재질 순서·JSON 공백을 바꾼 GLB로 통과(rule normalized)를 따로 확인했다
 - do: 재현성 확인. sha256이 다르면 원인을 조사해 note와 PR에 적는다
   check: A3
   done: false
@@ -26,4 +27,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 4: blender/scripts/check_glb.py 작성'
+next_action: 'step 5: selftest 두 번 실행해 --same 재현성 확인(A3)'
