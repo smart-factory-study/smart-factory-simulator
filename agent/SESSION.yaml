@@ -16,7 +16,9 @@ steps:
     추가했다. 무늬 없는 원기둥은 회전이 안 보이므로 롤러 끝면에 mat_dark 표시 막대를 둔다(D4 보조)
 - do: check_glb.py conveyor 통과(롤러 축·높이 포함), 미리보기 PNG를 눈으로 확인
   check: A2
-  done: false
+  done: true
+  note: 'check_glb.py conveyor 8개 항목 PASS(삼각형 2340, 116 KB, bbox x ±1.62 y 0~1.04).
+    미리보기 PNG 363 KB를 눈으로 확인: 벨트, 롤러 끝 표시, 프레임, 투입 터널과 호퍼, 배출 터널과 수거함이 docstring대로다'
 - do: --out 임시 폴더 재생성 결과를 check_glb.py --same으로 비교
   check: A3
   done: false
@@ -29,4 +31,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 3: check_glb.py conveyor 결과와 미리보기 확인을 기록'
+next_action: 'step 4: --out 재생성 비교'
