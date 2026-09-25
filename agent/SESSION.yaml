@@ -1,32 +1,8 @@
-task: SRV-1
-phase: execute
-base_commit: bb2c0fb74b16c5ca62fa38c63145e4b33aea8f90
-started_at: '2026-09-25T13:27:32Z'
-steps:
-- do: 저장소 루트 .gitignore에 spec 09 8절 항목 추가
-  check: A6
-  done: true
-- do: server/pyproject.toml(pytest 설정), requirements(D-11 버전 ==), Makefile venv(D-47 .pth)·server-test
-  check: A8
-  done: true
-- do: config.py와 config/default.yaml(SRV-1 절 seed·http·mqtt.url·paths·logging), 병합·환경 변수·extra forbid·종료 코드 2·config_sha256
-  check: A2, A5
-  done: true
-  note: __main__.py serve도 이 step에서 만들었다(A5 확인에 필요). app 조립은 step 5
-- do: clock.py(Clock, SystemClock, iso_ms)와 seeds.py(splitmix64)
-  check: A3
-  done: true
-- do: app.py create_app(config, publisher, clock)과 lifespan(9절 1·2·8번), /healthz, __main__.py serve
-  check: A4
-  done: true
-  note: Publisher 프로토콜과 NullPublisher를 factory_simulator/publisher.py에 두었다(spec 02 2절 트리에 없음, 02 2절에 한 줄 보충). SRV-6 전까지 serve는 NullPublisher로 기동
-- do: tests/conftest.py(FakeClock, FakePublisher, tmp_image_root, app_client)와 테스트
-  check: A1
-  done: true
-- do: agent/config.yaml verify에 server-unit 추가, 09-runtime.md 4절 D-47 한 줄 보충, validate.py --remote
-  check: A7
-  done: true
-  note: spec 02 2절 트리에 publisher.py, 8절에 config_sha256 직렬화 기준, 09 4절에 D-47 .pth 한 줄을 보충
+task: null
+phase: null
+base_commit: null
+started_at: null
+steps: []
 attempts: {}
 evidence: {}
-next_action: agent.py verify
+next_action: null
