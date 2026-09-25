@@ -1,8 +1,31 @@
-task: null
-phase: null
-base_commit: null
-started_at: null
-steps: []
+task: SRV-3
+phase: plan
+base_commit: e1217cc3e43f7216a5c39d9a9f9dfb9ca7f53a36
+started_at: '2026-09-25T17:56:18Z'
+steps:
+- do: 설정 line·defects·chip 절을 config/default.yaml과 pydantic 모델, test_config 기대 dict에
+    추가
+  check: server/.venv/bin/python -m pytest -q server/tests/test_config.py
+  done: false
+- do: 'state.py: LineState, InFlight, 상태 전이(02 4절), 파생 필드, listener 변경 알림 + test_state.py'
+  check: A1
+  done: false
+- do: 'products/draw.py: p(s), 추첨 순서, 유형별 파라미터·반폭 + test_products_draw.py'
+  check: A4, A5
+  done: false
+- do: 'products/ids.py: product_id 형식, tmp 삭제, 기동 시 순번 탐색 + test_products_ids.py'
+  check: A6
+  done: false
+- do: 'products/scheduler.py: tick(라인 시계), 투입, 만료, tick 주기 작업 + test_line_clock.py'
+  check: A2, A3
+  done: false
+- do: 'app lifespan: tmp 삭제·순번 탐색, LineState 생성, tick 작업과 vibration 루프 시작·취소 + test_app
+    보강'
+  check: server/.venv/bin/python -m pytest -q server/tests/test_app.py
+  done: false
+- do: make server-test 전체 통과 확인
+  check: A7
+  done: false
 attempts: {}
 evidence: {}
-next_action: null
+next_action: 'step 1: 설정 절 추가'
