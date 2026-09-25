@@ -1,8 +1,8 @@
 # Factory Simulator — Component 아키텍처 (초안)
 
-> 상태: **초안**. 2절의 결정은 책임자(사용자)가 확정했고, 나머지는 리뷰 전이다.
-> 참고한 Shared 문서: `dltndn-personal-project/smart-factory-shared-repository` `main@6bcd2aad8e374a7e96f816051585a49cb5e30f86`의 `docs/ARCHITECTURE.md`, `docs/INTERFACES.md`, `docs/CONVENTIONS.md`.
-> `SHARED_CONFIG.json`의 `contract_ref`가 null이므로 위 commit은 참고 기준일 뿐 채택된 계약이 아니다. MQTT Payload에 의존하는 설계는 계약 채택 후 다시 확인한다.
+> 상태: **배경 문서**. 2절의 결정은 책임자(사용자)가 확정했다. 구현 기준은 `docs/spec/`(2026-09-25 확정, `docs/spec/README.md`부터)이며, 이 문서와 다르면 spec을 따른다. 주로 다른 곳은 `docs/spec/README.md` 5절에 있다.
+> 참고한 Shared 문서: `dltndn-personal-project/smart-factory-shared-repository` `main@6bcd2aad8e374a7e96f816051585a49cb5e30f86`의 `docs/ARCHITECTURE.md`, `docs/INTERFACES.md`, `docs/CONVENTIONS.md`(spec이 참고한 `c5f9def6cbcf59c6e0a61a24861d84204b14d590`과 문서 내용이 같다).
+> `SHARED_CONFIG.json`의 `contract_ref`는 null이다. 교차 Component 항목(Topic, Payload, ID, Image Storage, Ground Truth 등)은 책임자 결정으로 `docs/spec/AGREEMENTS.md`가 구현 기준이고, 다른 Component가 그에 맞춘다. 아래 본문에서 "Shared가 원본"이라고 한 항목도 이 결정을 따른다.
 
 이 문서는 Shared ARCHITECTURE 4.1·15·16·17절이 정한 Factory Simulator의 책임을 이 저장소에서 어떤 실행 단위와 모듈로 구현할지 적는다. 시스템 수준 규칙(Topic, Payload, ID, Timestamp)은 Shared가 원본이며 여기서 새로 정하지 않는다. 이 문서에서만 정하는 것은 Component 내부 구조, 내부 통신(web ↔ server), 그리고 이 Component가 소유하는 생성 로직(진동, 불량 확률)이다.
 
@@ -335,23 +335,23 @@ factory-simulator/
 
 실제로 실행해 본 명령만 `agent/config.yaml`의 `verify`에 올린다.
 
-## 12. 미결 사항
+## 12. 미결 사항 (해결됨)
 
-모든 항목의 최종 결정자는 책임자(사용자)다. "Shared"로 표시한 항목은 계약 문서에 반영해야 하므로 Shared 절차(`agent/core/process/90-shared.md` 5절)로 제안하고, 결정 전에는 해당 Payload에 의존하는 구현을 확정하지 않는다.
+초안에서 열어 둔 질문은 모두 정했다(2026-09-25, 책임자가 결정을 위임). 교차 Component 항목은 `docs/spec/AGREEMENTS.md`, Component 안의 결정은 `docs/spec/DECISIONS.md`에 있다. Shared와 다른 Component에 반영하는 일은 `docs/spec/HUMAN.md` H-2다.
 
-| ID | 질문 | 반영 위치 | 초안의 가정·제안 |
-|---|---|---|---|
-| O1 | Sensor Vibration Payload가 샘플 1건인지 배열(chunk)인지, 샘플링 레이트는 얼마인지. BPFO/BPFI를 보려면 kHz 샘플링이 필요해 샘플당 메시지는 비현실적이다 | Shared (INTERFACES) | 10 kHz, 0.1초 chunk, JSON 배열: `timestamp`(첫 샘플), `sample_rate`, `vibration_x/y/z[]`, `temperature`. PdM은 chunk를 모아 1초 윈도우로 분석 (6.1절) |
-| O2 | 센서 Payload에 `fault_level`을 넣는지. PdM이 같은 Topic을 구독하므로 8절과 충돌한다 | Shared | Sensor Topic에서 빼고 Line Status에만 싣는다. TSDB 적재에 필요하면 Operations가 Line Status와 결합. Shared 4.1·5.2절 변경이 필요하며, 변경 전까지는 현재 계약대로 포함한다 (6.4절) |
-| O3 | `product_id` 유일성 범위와 재기동 시 순번. 순번이 초기화되면 rename이 기존 이미지를 덮어쓴다 | Shared (CONVENTIONS) + 이 Component | 기동 시 `products/`의 최대 번호 다음부터 발급 |
-| O4 | runtime Ground Truth의 기록 위치와 형식 | Shared (ARCHITECTURE 5.4, INTERFACES) | O12로 `evaluation/`을 이 Component가 쓰지 않게 되므로, Image Storage에 `ground_truth/` 디렉터리를 새로 두고 JSON Lines로 기록. 평가에만 사용 |
-| O5 | Conveyor 정지 시 진동 발행을 멈추는지, 저진폭 노이즈를 계속 보내는지 | Shared | 모터 정지 상태의 노이즈를 계속 발행 |
-| O7 | Conveyor Control 명령 집합(STOP만인지 START 포함인지)과 Line Status 필드 | Shared | STOP·START 둘 다. Shared 16절 "Conveyor Start / Stop Control" |
-| O8 | `sensor_id` 형식 | Shared (CONVENTIONS) | `motor01` |
-| O10 | PdM 학습 진동 데이터의 파일 형식과 저장 위치. Shared 5.4절 Image Storage에는 진동 데이터 디렉터리가 없다 | Shared (ARCHITECTURE 5.4, INTERFACES) | 미정 |
-| O11 | PdM Inference 100 ms 이내(Shared 2절)를 어느 시점부터 재는지. 메시지 수신부터면 윈도우 길이와 무관하고, 샘플 생성부터면 chunk 주기가 예산을 차지한다 | Shared (ARCHITECTURE 2절, INTERFACES) | 메시지 수신부터 결과 발행까지 |
-| O12 | Vision 학습·평가 이미지를 이 Component가 만들지 않기로 했다. Shared ARCHITECTURE 4.1 Vision Dataset Generation과 INTERFACES Image Reference의 `training/`·`evaluation/` 기록 주체를 고쳐야 한다 | Shared (ARCHITECTURE 4.1, 17절, INTERFACES) | 학습 데이터 출처는 Vision이 정한다 |
-| O13 | `integration`의 Shared Infrastructure 정의에 반영할 조건 | `integration` | Image Storage는 일반 named volume(호스트 bind 금지). Mosquitto는 2.1.x로 버전을 고정한다(2.1부터 `max_packet_size` 기본 2 MB, 넘으면 연결이 끊긴다) |
+| ID | 질문 | 해결 |
+|---|---|---|
+| O1 | Sensor Vibration Payload 단위와 샘플링 레이트 | `AGREEMENTS.md` A-03: 10 kHz, 0.1초 chunk, 3축 배열 |
+| O2 | 센서 Payload의 `fault_level` | A-04: 넣지 않고 Line Status에만 둔다. 6.4절의 "현재 계약대로 포함"은 이 결정으로 대체된다 |
+| O3 | `product_id` 유일성 범위와 재기동 순번 | A-09, `DECISIONS.md` D-21 |
+| O4 | runtime Ground Truth 위치와 형식 | A-08: `ground_truth/products.jsonl` |
+| O5 | 정지 중 진동 발행 | A-05: 계속 발행(`rpm: 0`, 노이즈) |
+| O7 | Conveyor Control 명령 집합과 Line Status 필드 | A-11(START·STOP), A-12 |
+| O8 | `sensor_id` 형식 | A-10 |
+| O10 | PdM 학습 진동 데이터 형식·위치 | A-13: `.npy` + `manifest.json`, PdM이 재생성 가능 |
+| O11 | PdM Inference 100 ms 측정 구간 | A-14: 윈도우의 마지막 메시지 수신부터 결과 발행까지 |
+| O12 | Vision 학습·평가 이미지 기록 주체 | A-15, A-16 |
+| O13 | integration 인프라 조건 | A-17 |
 
 O6(학습 이미지 라벨 형식)과 O9(headless 브라우저 구동 위치)는 Vision 학습 이미지를 만들지 않고 headless를 쓰지 않기로 하면서 없앴다.
 
