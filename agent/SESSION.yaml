@@ -26,10 +26,12 @@ steps:
 - do: mqtt/payloads.sensor(순수 함수)와 vibration/loop.py(절대 목표 시각, 스냅숏, max_gap_s 건너뜀),
     루프 테스트
   check: A5, A6
-  done: false
+  done: true
+  note: 루프 시각 계산은 float 오차로 목표 시각보다 1 ns 일찍 깨는 일을 막으려고 정수 ns로 했다(5절 의사 코드와 같은 식).
+    앱 lifespan 연결은 계획대로 SRV-3
 - do: server 단위 테스트 전체
   check: A8 (make server-test)
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 6: payloads.sensor와 vibration/loop.py'
+next_action: 'step 7: make server-test'
