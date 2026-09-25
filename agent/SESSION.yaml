@@ -25,7 +25,8 @@ steps:
   done: true
 - do: agent/config.yaml verify에 server-unit 추가, 09-runtime.md 4절 D-47 한 줄 보충, validate.py --remote
   check: A7
-  done: false
+  done: true
+  note: spec 02 2절 트리에 publisher.py, 8절에 config_sha256 직렬화 기준, 09 4절에 D-47 .pth 한 줄을 보충
 attempts: {}
 evidence: {}
-next_action: step 7 agent/config.yaml server-unit 추가, spec 보충, validate.py --remote
+next_action: agent.py verify

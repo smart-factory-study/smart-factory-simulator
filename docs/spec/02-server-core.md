@@ -23,6 +23,7 @@ server/
 │  ├─ config.py                   # pydantic 설정 모델, 로딩·병합·환경 변수
 │  ├─ clock.py                    # UTC 시각, ISO 문자열, 시계 주입 인터페이스
 │  ├─ seeds.py                    # splitmix64, 난수 스트림 생성
+│  ├─ publisher.py                # Publisher 프로토콜, NullPublisher(MQTT adapter 전까지 serve가 쓴다)
 │  ├─ state.py                    # LineState, 상태 전이, 변경 알림
 │  ├─ vibration/
 │  │  ├─ model.py                 # 순수 함수·클래스: severity, 신호 생성, 온도 (I/O 없음)
@@ -55,7 +56,7 @@ vibration/model, products/draw, mqtt/payloads → seeds (numpy, 표준 라이브
 ```
 
 - `vibration/model.py`, `products/draw.py`, `mqtt/payloads.py`는 I/O·시계·전역 상태가 없다. interactive와 dataset-pdm이 같은 코드를 쓴다.
-- 외부로 나가는 발행은 `Publisher` 프로토콜 하나로 추상화한다: `publish_sensor(payload: dict)`, `publish_product(payload: dict)`, `publish_status(payload: dict)`, `connected: bool`. 테스트는 받은 호출을 목록에 쌓는 가짜를 쓴다.
+- 외부로 나가는 발행은 `Publisher` 프로토콜(`publisher.py`, 의존 없음) 하나로 추상화한다: `publish_sensor(payload: dict)`, `publish_product(payload: dict)`, `publish_status(payload: dict)`, `connected: bool`. 테스트는 받은 호출을 목록에 쌓는 가짜를 쓴다.
 - 시계는 `Clock` 프로토콜로 주입한다: `wall_ns() -> int`(UTC epoch ns), `mono() -> float`(초), `async sleep(seconds)`. 테스트는 수동으로 진행하는 가짜 시계를 쓴다.
 
 ## 3. `LineState`
@@ -151,7 +152,7 @@ vibration/model, products/draw, mqtt/payloads → seeds (numpy, 표준 라이브
 - 모든 모델은 `extra="forbid"`. 모르는 키, 범위를 벗어난 값이면 기동을 멈추고 키 경로를 오류로 출력한다(종료 코드 2).
 - `config/default.yaml`의 위치: 환경 변수 `FSIM_DEFAULT_CONFIG`가 있으면 그 경로, 없으면 저장소 루트의 `config/default.yaml`(`server/factory_simulator/`에서 두 단계 위). 컨테이너는 `/app/config/default.yaml`.
 - 설정 절의 원본 문서는 `09-runtime.md` 1절 표에 있다.
-- 병합이 끝난 설정의 JSON(키 정렬)의 sha256을 `config_sha256`으로 로그와 dataset manifest에 남긴다.
+- 병합이 끝난 설정의 JSON(키 정렬)의 sha256을 `config_sha256`으로 로그와 dataset manifest에 남긴다. 대상은 환경 변수까지 반영해 검증한 모델의 값(`model_dump(mode="json")`, 상대 경로를 저장소 루트로 바꾸기 전)이고, 직렬화는 `json.dumps(…, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`의 UTF-8이다. 그래서 같은 값이면 출처(파일, 환경 변수 문자열)와 checkout 위치가 달라도 같다.
 
 ## 9. 수명 주기
 

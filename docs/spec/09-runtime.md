@@ -54,6 +54,8 @@ server/.venv/bin/python -m factory_simulator serve     # http://localhost:8000
 # web을 고치면서 볼 때: (cd web && npm run dev) → http://localhost:5173 (API는 8000으로 프록시)
 ```
 
+- `make venv`는 venv의 site-packages에 `server/` 절대 경로를 담은 `.pth`(`factory_simulator_server.pth`)를 둔다. 그래서 저장소 루트에서 `server/.venv/bin/python -m factory_simulator`가 동작한다(`DECISIONS.md` D-47). 저장소를 옮기면 `rm -rf server/.venv && make venv`.
+
 `Makefile` 대상은 `10-verification.md` 2절이다.
 
 ## 5. Dockerfile
