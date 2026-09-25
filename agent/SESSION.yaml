@@ -1,38 +1,8 @@
-task: SRV-2
-phase: execute
-base_commit: 322f560236a0dd983a7962d8eddb9ac7a20393e6
-started_at: '2026-09-25T13:38:29Z'
-steps:
-- do: 설정 motor·bearing·vibration·temperature 절을 config/default.yaml과 pydantic 모델에
-    추가하고 교차 검증(fs ≥ 2.5·f_res, chunk_s×fs 정수, d < D)을 키 경로와 함께 오류로 낸다
-  check: A7 (test_config.py::test_vibration_constraints)
-  done: true
-- do: 'vibration/model.py: severity(f), 회전각 기준점, 고조파·Unbalance, 외륜·내륜 임펄스(흔들림 u_k,
-    꼬리 기억), 노이즈 스트림, skip_to'
-  check: A1 일부, A3 (test_chunk_invariance, test_severity_table, 결정성, rpm 0)
-  done: true
-  note: 10 3.2절 rpm 0의 "평균 |x| < 0.003 g"는 |mean x|로 확인했다. 표준편차 0.01이면 mean|x|≈0.008이라
-    문자 그대로는 같은 절의 표준편차 조건과 모순이다(테스트 주석과 PR 본문에 적음)
-- do: 'vibration/model.py: ThermalModel(1차 지연, 노이즈 스트림)'
-  check: A1 (온도 55.0·25.0 ± 0.3 °C)
-  done: true
-- do: 스펙트럼·포락·Kurtosis·RMS 테스트(FFT는 테스트 안에서만)
-  check: A1, A2
-  done: true
-- do: chunk 생성 성능 테스트, 필요하면 벡터화
-  check: A4
-  done: true
-  note: 벡터화 추가 없이 평균 약 0.4 ms(맥북, f=10)
-- do: mqtt/payloads.sensor(순수 함수)와 vibration/loop.py(절대 목표 시각, 스냅숏, max_gap_s 건너뜀),
-    루프 테스트
-  check: A5, A6
-  done: true
-  note: 루프 시각 계산은 float 오차로 목표 시각보다 1 ns 일찍 깨는 일을 막으려고 정수 ns로 했다(5절 의사 코드와 같은 식).
-    앱 lifespan 연결은 계획대로 SRV-3
-- do: server 단위 테스트 전체
-  check: A8 (make server-test)
-  done: true
-  note: spec 03 3·6절에 설정 범위, 임펄스 소속 chunk·시작 번호, 정수 ns 시각 계산을 보충했다
+task: null
+phase: null
+base_commit: null
+started_at: null
+steps: []
 attempts: {}
 evidence: {}
-next_action: agent.py verify
+next_action: null
