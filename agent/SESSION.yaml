@@ -11,7 +11,7 @@ steps:
 - do: contract.py·check_glb.py에 흔드는 노드(polisher body)의 자손 메시가 바닥에 닿지 않고 바닥 고정부가 body
     밖에 있다는 검사를 3.4절 2번에 더하고 ASSET_PLAN 3.4절 문구를 고친다
   check: check_glb.py polisher·conveyor·selftest 통과, body를 루트로 바꾼 임시 검사는 실패
-  done: false
+  done: true
 - do: check_glb.py polisher 통과(부모 관계, rotor 축 중심, 고정부 분리), 미리보기 PNG를 눈으로 확인
   check: A2
   done: false
@@ -23,4 +23,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 2: check_glb.py에 body 바닥 분리 검사 추가'
+next_action: 'step 3: check_glb.py polisher 통과 확인과 미리보기 확인'
