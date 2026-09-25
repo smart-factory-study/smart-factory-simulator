@@ -14,13 +14,14 @@ steps:
   done: true
 - do: check_glb.py polisher 통과(부모 관계, rotor 축 중심, 고정부 분리), 미리보기 PNG를 눈으로 확인
   check: A2
-  done: false
+  done: true
 - do: --out 임시 폴더 재생성 결과를 check_glb.py --same으로 비교
   check: A3
-  done: false
+  done: true
+  note: 재생성 GLB가 sha256으로 같다(rule sha256). PNG도 바이트 동일
 - do: README 4절 polisher 행 상태 갱신
   check: grep polisher 행이 미착수가 아니다
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 3: check_glb.py polisher 통과 확인과 미리보기 확인'
+next_action: 'step 5: README 4절 polisher 행 갱신'
