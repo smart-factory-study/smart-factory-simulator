@@ -1,8 +1,19 @@
-task: null
-phase: null
-base_commit: null
-started_at: null
-steps: []
+task: BOOT-1
+phase: execute
+base_commit: abf1e384391236f456780c0ca62606c4b06aa5cf
+started_at: '2026-09-25T11:23:47Z'
+steps:
+- do: docs/COMPONENT.md의 미정 슬롯을 docs/ARCHITECTURE.md, blender/README.md 기준으로 채우고 사람
+    결정 절을 구조·실행 절에 반영
+  check: A1
+  done: true
+- do: 실행 가능한 검증 명령을 찾아 실제로 실행하고 통과한 것만 agent/config.yaml verify에 추가
+  check: A2
+  done: false
+- do: 'agent/PLAN.yaml에 에셋 milestone(M1)과 ASSET-1~5 task를 blender/docs/ASSET_PLAN.md
+    5절 기준으로 proposed: true로 추가'
+  check: python3 agent/core/tools/validate.py --remote
+  done: false
 attempts: {}
 evidence: {}
-next_action: null
+next_action: 'step 2: agent/config.yaml verify에 validate.py 추가'
