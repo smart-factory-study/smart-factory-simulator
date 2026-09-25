@@ -1,11 +1,11 @@
 task: ASSET-1
-phase: plan
+phase: execute
 base_commit: bb2c0fb74b16c5ca62fa38c63145e4b33aea8f90
 started_at: '2026-09-25T13:26:56Z'
 steps:
 - do: '_lib/contract.py: ASSET_PLAN 2절 상수(D-43 치수 이름, 노드 표, 재질 팔레트, 예산)와 selftest 노드 정의. bpy import 없음'
   check: A6
-  done: false
+  done: true
 - do: '_lib/build.py: 3.2절 함수 다섯 개와 --out 인자 처리(3.1절)'
   check: selftest 실행으로 확인(A1)
   done: false
@@ -26,4 +26,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 1: blender/scripts/_lib/contract.py 작성'
+next_action: 'step 2: blender/scripts/_lib/build.py 작성'
