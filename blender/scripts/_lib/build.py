@@ -286,6 +286,25 @@ def cylinder(name, radius, depth, location, mat, axis="Z", vertices=contract.CUR
     return _mesh_object(name, bm, location, mat, parent)
 
 
+def join(name, objs):
+    """메시 객체들을 첫 객체 하나로 합친다. 원점과 부모는 첫 객체의 것을 유지하고, 재질은 모두 옮긴다.
+
+    회전 노드(roller_*, rotor)는 원점이 축 위인 부품을 첫 객체로 넘긴다. 합친 객체를 돌려준다.
+    """
+    first, rest = objs[0], list(objs[1:])
+    for o in objs:
+        if o.type != "MESH":
+            raise ValueError(f"join은 메시만 합친다: {o.name}")
+    if rest:
+        bpy.context.view_layer.update()
+        with bpy.context.temp_override(active_object=first, object=first,
+                                       selected_objects=list(objs), selected_editable_objects=list(objs)):
+            bpy.ops.object.join()
+    first.name = name
+    first.data.name = name
+    return first
+
+
 def _mesh_object(name, bm, location, mat, parent):
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)

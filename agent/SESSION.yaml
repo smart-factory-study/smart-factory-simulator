@@ -1,16 +1,19 @@
 task: ASSET-2
-phase: plan
+phase: execute
 base_commit: 23c34a027162c6d17874f9f3372c2b244720ce3a
 started_at: '2026-09-25T13:43:06Z'
 steps:
 - do: blender/scripts/conveyor.py docstring에 부품·치수·노드 이름(ASSET_PLAN 4절, 2.3절)을 적는다
   check: docstring에 conveyor, roller_*, belt_start, belt_end, inspect_point, mount_polisher,
     mount_camera, feeder, outlet이 있다
-  done: false
+  done: true
+  note: docstring과 모델 코드가 같은 파일이라 step 2와 한 commit으로 넣었다
 - do: 프레임·다리·벨트·롤러·드럼·feeder·outlet 메시와 Empty(belt_*, inspect_point, mount_*)를 만들고
     명령줄로 GLB·PNG를 만든다. 롤러 반지름에 맞춰 contract.ROLLER_RADIUS를 정한다
   check: A1
-  done: false
+  done: true
+  note: ROLLER_RADIUS 0.04 그대로(롤러 0.034 + 벨트 0.006). 여러 부품을 한 노드로 합치는 build.join()을
+    추가했다. 무늬 없는 원기둥은 회전이 안 보이므로 롤러 끝면에 mat_dark 표시 막대를 둔다(D4 보조)
 - do: check_glb.py conveyor 통과(롤러 축·높이 포함), 미리보기 PNG를 눈으로 확인
   check: A2
   done: false
@@ -26,4 +29,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 1: conveyor.py docstring 작성'
+next_action: 'step 3: check_glb.py conveyor 결과와 미리보기 확인을 기록'
