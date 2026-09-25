@@ -25,11 +25,12 @@ steps:
   note: rule sha256으로 같다
 - do: ASSET_PLAN 2.1절 표가 확정값으로 적혀 있고 contract.py와 같은지 확인(값은 그대로)
   check: A4
-  done: false
+  done: true
+  note: ASSET-1이 이미 2.1절을 확정값 표로 바꿔 두어 A4 명령이 그대로 통과했다. 문서 변경 없음
 - do: README 4절 conveyor, feeder·outlet 행 상태 갱신(D2), ASSET_PLAN 2.1절의 ROLLER_RADIUS
     문장 갱신
   check: grep conveyor 행이 미착수가 아니다
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 5: ASSET_PLAN 2.1절 표와 contract.py 확인'
+next_action: 'step 6: README 4절과 ASSET_PLAN ROLLER_RADIUS 문장 갱신'
