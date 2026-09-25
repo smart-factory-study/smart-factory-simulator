@@ -19,7 +19,9 @@ steps:
   done: true
 - do: 'products/scheduler.py: tick(라인 시계), 투입, 만료, tick 주기 작업 + test_line_clock.py'
   check: A2, A3
-  done: false
+  done: true
+  note: 상태 변경이 같은 시각의 tick보다 먼저 처리되면 그 tick은 비활성이라 마지막 0.05초가 재개 순간의 tick으로 넘어간다.
+    테스트 기대값에 주석으로 적었다
 - do: 'app lifespan: tmp 삭제·순번 탐색, LineState 생성, tick 작업과 vibration 루프 시작·취소 + test_app
     보강'
   check: server/.venv/bin/python -m pytest -q server/tests/test_app.py
@@ -29,4 +31,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 5: products/scheduler.py 라인 시계·투입·만료와 test_line_clock.py'
+next_action: 'step 6: app lifespan에 LineState·Scheduler·VibrationLoop 연결'
