@@ -18,7 +18,8 @@ steps:
   done: true
 - do: src/ui/(panel·thumbs·overlays·styles.css, 와이어프레임 변수, 150 ms debounce), main.ts는 WS 연결과 화면 갱신까지
   check: npm run build
-  done: false
+  done: true
+  note: 브라우저(vite preview, 가짜 WebSocket)로 hello·state 표시, 150 ms debounce 한 번 송신, 4001 overlay와 다시 시작 버튼을 확인했다
 - do: tests/protocol·lineClock·prng.test.ts
   check: A1, A2
   done: false
@@ -27,4 +28,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 5: ui/와 main.ts'
+next_action: 'step 6: tests'
