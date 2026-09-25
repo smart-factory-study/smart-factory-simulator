@@ -1,0 +1,151 @@
+"""진동·온도 모델 (docs/spec/10-verification.md 3.2절, 03-vibration.md 1~4·6절)."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from factory_simulator.config import load_config
+from factory_simulator.seeds import splitmix64
+from factory_simulator.vibration.model import ModelParams, ThermalModel, VibrationModel, severity
+
+SEED = 20260925
+N = 1000  # chunk 샘플 수(기본 fs 10 kHz × 0.1초)
+RPM = 1800.0
+
+
+@pytest.fixture(scope="module")
+def params() -> ModelParams:
+    return ModelParams.from_config(load_config({}))
+
+
+def run_chunks(model: VibrationModel, seconds: float, rpm: float, s: float, start_chunk: int = 0) -> np.ndarray:
+    """runtime 루프와 같은 경계(chunk 단위)로 `seconds`초를 만든다."""
+    chunks = round(seconds * 10)
+    return np.vstack([model.generate((start_chunk + i) * N, N, rpm, s) for i in range(chunks)])
+
+
+# ---- 1절 심각도 -----------------------------------------------------------------------------
+
+SEVERITY_TABLE = [0.0000, 0.0501, 0.1234, 0.2091, 0.3039, 0.4061, 0.5148, 0.6290, 0.7482, 0.8720, 1.0000]
+
+
+def test_severity_table(params):
+    assert [round(severity(f, params.severity_exponent), 4) for f in range(11)] == SEVERITY_TABLE
+    values = [severity(f, params.severity_exponent) for f in range(11)]
+    assert all(a < b for a, b in zip(values, values[1:], strict=False))
+
+
+def test_default_bearing_frequencies(params):
+    # 3절 파생값: r_o 3.5847, r_i 5.4153, BPFO 107.54 Hz, BPFI 162.46 Hz
+    assert abs(params.outer_passes_per_rev - 3.5847) < 1e-3
+    assert abs(params.inner_passes_per_rev - 5.4153) < 1e-3
+    assert round(params.bpfo_hz(RPM), 2) == 107.54
+    assert round(params.bpfi_hz(RPM), 2) == 162.46
+    assert params.chunk_samples == N
+
+
+# ---- 6절 chunk 불변성과 결정성 ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("s", [0.0, severity(5), 1.0])
+def test_chunk_invariance(params, s):
+    whole = VibrationModel(params, SEED).generate(0, 2 * N, RPM, s)
+    split_model = VibrationModel(params, SEED)
+    split = np.vstack([split_model.generate(0, N, RPM, s), split_model.generate(N, N, RPM, s)])
+    assert whole.shape == split.shape == (2 * N, 3)
+    np.testing.assert_allclose(split, whole, rtol=0, atol=1e-9)
+
+
+def test_chunk_invariance_uneven_split(params):
+    # 경계가 임펄스 꼬리 한가운데에 와도 같다
+    whole = VibrationModel(params, SEED).generate(0, 3 * N, RPM, 1.0)
+    model = VibrationModel(params, SEED)
+    parts = [model.generate(a, b - a, RPM, 1.0) for a, b in [(0, 137), (137, 1501), (1501, 1502), (1502, 3000)]]
+    np.testing.assert_allclose(np.vstack(parts), whole, rtol=0, atol=1e-9)
+
+
+def test_same_seed_same_result_different_seed_different(params):
+    a = run_chunks(VibrationModel(params, SEED), 0.5, RPM, 0.5)
+    b = run_chunks(VibrationModel(params, SEED), 0.5, RPM, 0.5)
+    c = run_chunks(VibrationModel(params, SEED + 1), 0.5, RPM, 0.5)
+    np.testing.assert_array_equal(a, b)
+    assert np.abs(a - c).max() > 0.01
+
+
+def test_noise_stream_is_default_rng_seed_1(params):
+    # 2절: 노이즈는 default_rng([model_seed, 1]).standard_normal((N, 3))를 chunk마다 순서대로
+    model = VibrationModel(params, SEED)
+    first = model.generate(0, N, 0.0, 0.0)
+    second = model.generate(N, N, 0.0, 0.0)
+    rng = np.random.default_rng([SEED, 1])
+    np.testing.assert_allclose(first, params.noise_g * rng.standard_normal((N, 3)), rtol=0, atol=1e-12)
+    np.testing.assert_allclose(second, params.noise_g * rng.standard_normal((N, 3)), rtol=0, atol=1e-12)
+
+
+def test_rpm_zero_is_noise_only(params):
+    # 10 3.2절 "평균 |x| < 0.003 g"는 평균의 절댓값(|mean x|)으로 확인한다.
+    # 표준편차가 noise_g(0.01)이면 |x|의 평균은 0.01·√(2/π) ≈ 0.008이라 문자 그대로는 표준편차 조건과 모순이다.
+    x = run_chunks(VibrationModel(params, SEED), 1.0, 0.0, 1.0)[:, 0]
+    assert abs(x.mean()) < 0.003
+    assert abs(x.std() - params.noise_g) <= 0.1 * params.noise_g
+
+
+def test_rpm_zero_keeps_tail_but_no_new_impulses(params):
+    # 5절: rpm 0이면 새 임펄스가 없고, 기억한 꼬리는 마저 그린다
+    tail_len = round(5 * params.resonance_decay_s * params.sample_rate_hz)  # 30 샘플
+    with_tail = 0
+    for seed in range(SEED, SEED + 20):
+        model = VibrationModel(params, seed)
+        model.generate(0, N, RPM, 1.0)
+        tails = list(model._tails)
+        rng = np.random.default_rng([seed, 1])
+        rng.standard_normal((N, 3))
+        stopped = model.generate(N, N, 0.0, 1.0) - params.noise_g * rng.standard_normal((N, 3))
+        assert np.abs(stopped[tail_len:]).max() < 1e-12  # 꼬리가 끝난 뒤에는 노이즈뿐
+        if tails:
+            with_tail += 1
+            assert np.abs(stopped[:tail_len]).max() > 1e-3
+        else:
+            assert np.abs(stopped).max() < 1e-12
+    assert with_tail > 0  # 이 검사가 꼬리가 있는 경우를 실제로 거쳤다
+
+
+def test_rotation_angle_continuous_across_rpm_change(params):
+    # 2절: rpm이 바뀌어도 θ는 연속. 고조파만 보려고 결함·노이즈를 끈다.
+    quiet = ModelParams(**{**params.__dict__, "noise_g": 0.0})
+    model = VibrationModel(quiet, SEED)
+    a = model.generate(0, N, RPM, 0.0)
+    b = model.generate(N, N, 900.0, 0.0)
+    # 경계 전후 한 샘플 차이는 한 샘플 동안의 변화 폭 정도여야 한다(불연속이면 진폭 수준으로 뛴다)
+    step_inside = np.abs(np.diff(a[:, 0])).max()
+    assert abs(b[0, 0] - a[-1, 0]) <= step_inside * 1.01
+    # 900 rpm 구간은 fr 15 Hz 고조파: 1초 동안 영점 교차 수로 확인
+    c = np.vstack([b] + [model.generate((2 + i) * N, N, 900.0, 0.0) for i in range(9)])
+    spectrum = np.abs(np.fft.rfft(c[:, 0]))
+    assert int(np.argmax(spectrum)) == 15
+
+
+def test_skip_to_advances_angle_and_drops_tails(params):
+    quiet = ModelParams(**{**params.__dict__, "noise_g": 0.0})
+    model = VibrationModel(quiet, SEED)
+    model.generate(0, N, RPM, 1.0)
+    model.skip_to(50 * N)
+    after_skip = model.generate(50 * N, N, RPM, 0.0)
+    # 같은 절대 샘플 번호를 처음부터 연속으로 만든 결과와 고조파(θ)가 같다(s = 0이라 임펄스 없음)
+    reference = VibrationModel(quiet, SEED)
+    reference.generate(0, N, RPM, 1.0)
+    for k in range(1, 50):
+        reference.generate(k * N, N, RPM, 0.0)
+    expected = reference.generate(50 * N, N, RPM, 0.0)
+    np.testing.assert_allclose(after_skip, expected, rtol=0, atol=1e-9)
+
+
+def test_impulse_jitter_is_pure_function_of_seed_race_k(params):
+    # 2절: u_k = splitmix64(splitmix64(model_seed·2 + race) ^ k) / 2^64
+    model = VibrationModel(params, SEED)
+    for race in (0, 1):
+        for k in (0, 1, 12345):
+            expected = splitmix64(splitmix64(SEED * 2 + race) ^ k) / 2**64
+            assert model._jitter_u(race, k) == expected
+            assert 0.0 <= expected < 1.0
