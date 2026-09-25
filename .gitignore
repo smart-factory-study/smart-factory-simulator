@@ -1,0 +1,9 @@
+# spec 09 8절
+server/.venv/
+**/__pycache__/
+.pytest_cache/
+web/node_modules/
+web/dist/
+data/
+pdm-data/
+.env
