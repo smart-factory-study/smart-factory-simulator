@@ -8,7 +8,7 @@ steps:
   done: true
 - do: server/pyproject.toml(pytest 설정), requirements(D-11 버전 ==), Makefile venv(D-47 .pth)·server-test
   check: A8
-  done: false
+  done: true
 - do: config.py와 config/default.yaml(SRV-1 절 seed·http·mqtt.url·paths·logging), 병합·환경 변수·extra forbid·종료 코드 2·config_sha256
   check: A2, A5
   done: false
@@ -26,4 +26,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: step 2 pyproject·requirements·Makefile 작성
+next_action: step 3 config.py와 config/default.yaml 작성

@@ -1,0 +1,8 @@
+# 런타임 직접 의존. 모두 == 고정 (DECISIONS D-06, D-11)
+fastapi==0.141.1
+uvicorn==0.54.0
+websockets==17.1
+paho-mqtt==2.1.0
+numpy==2.5.3
+pydantic==2.13.5
+pyyaml==6.0.3

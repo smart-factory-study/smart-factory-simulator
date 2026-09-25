@@ -1,0 +1,4 @@
+# 테스트 의존. 모두 == 고정 (DECISIONS D-06, D-07, D-11)
+-r requirements.txt
+pytest==9.1.1
+httpx==0.28.1
