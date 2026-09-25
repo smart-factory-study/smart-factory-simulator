@@ -1,5 +1,7 @@
 # 작업 계획. 사람이 PR로 리뷰한다. Agent가 추가하는 milestone과 task에는 proposed: true를 붙이고,
 # 사람이 승인할 때 지운다. 작성법은 agent/core/examples/PLAN.yaml과 agent/core/process/20-plan.md.
+# 2026-09-25 책임자가 채팅으로 이 계획(docs/plan/)을 승인했다(docs/spec/DECISIONS.md D-02). 그래서 M1~M6과 task에 proposed가 없다.
+# task 블록의 원본 설명과 단계 개요는 docs/plan/ 계획 파일에 있고, 두 곳은 같아야 한다(docs/plan/README.md 1절).
 milestones:
   - id: M0
     outcome: 도메인 슬롯을 채워 계획 기반 작업을 시작할 수 있다
@@ -10,10 +12,38 @@ milestones:
   - id: M1
     outcome: web이 불러와 배치만 하면 와이어프레임의 3D 생산라인(투입 → 컨베이어 → 연마·세정 장비 → 검사 카메라 → 배출)이 되는 .glb 세트가 있다
     exit_criteria:
-      - conveyor, polisher, inspection_camera의 .glb가 blender/exports/에 있고, 각 스크립트를 명령줄로 다시 실행하면 바이트 단위로 같은 결과가 나온다
-      - ASSET_PLAN 2.3절의 노드 이름과 기준점이 모두 있고 check_glb.py가 통과한다
-      - 전체 라인 조립 미리보기(blender/renders/line.png)를 사람이 리뷰했다
-    proposed: true
+      - conveyor, polisher, inspection_camera의 .glb가 blender/exports/에 있고, 각 스크립트를 명령줄로 다시 실행한 결과가 check_glb.py --same으로 같다 (sha256 동일, 아니면 D-32 정규화 비교)
+      - ASSET_PLAN 2.3절의 노드 이름과 기준점이 모두 있고 check_glb.py(세 모델과 --assembly)가 통과한다
+      - 전체 라인 조립 미리보기 blender/renders/line.png가 있다. 외형 판정은 HUM-1 M-01로 옮겼다 (D-03)
+      - agent/config.yaml verify에 assets가 있다
+  - id: M2
+    outcome: server가 설정을 읽어 기동하고, 샘플 시계에 맞춘 진동 chunk, LineState·라인 시계·투입·불량 추첨, WebSocket·HTTP 렌더러 세션이 가짜 publisher로 동작한다
+    exit_criteria:
+      - make server-test가 통과하고 C-03(활성 300초 150건), C-06(진동 단조 증가, 불량 비율), C-07(샘플 시계) 테스트가 그 안에 있다
+      - 저장소 루트에서 server/.venv/bin/python -m factory_simulator serve가 Broker 없이 기동해 /healthz가 200이다
+      - agent/config.yaml verify에 server-unit이 있다
+  - id: M3
+    outcome: 업로드된 제품이 이미지 → Ground Truth → Product Created 순서로 저장·발행되고, MQTT로 센서·상태를 발행하며 STOP/START를 받고, dataset-pdm이 결정적인 데이터셋을 만든다
+    exit_criteria:
+      - C-04(단위), C-02·C-05(Docker Mosquitto 연동), C-08 테스트가 통과한다
+      - agent/config.yaml verify에 server-docker가 있다
+  - id: M4
+    outcome: 브라우저 앱이 에셋으로 라인을 배치하고 line_time으로 칩을 움직이며, 결함을 그리고 검사 지점에서 캡처해 bbox와 함께 업로드한다
+    exit_criteria:
+      - make web-check(타입 검사·단위 테스트·빌드)가 통과한다 (C-10)
+      - web 테스트가 blender/exports의 GLB에서 web이 찾는 노드 이름을 확인한다
+      - agent/config.yaml verify에 web이 있다
+  - id: M5
+    outcome: docker compose up -d --build 한 번으로 시연 환경이 뜨고, 가짜 렌더러를 쓴 smoke가 compose 전체를 자동으로 확인한다
+    exit_criteria:
+      - make smoke가 통과한다 (C-01, C-02, C-04)
+      - docs/COMPONENT.md 실행 절이 실제 실행 방법과 같다
+      - agent/config.yaml verify에 smoke가 있다
+  - id: M6
+    outcome: 사람이 맥북 브라우저에서 확인 목록과 5분 시연을 통과시켰다
+    exit_criteria:
+      - HUM-1의 M-01~M-14가 모두 통과다 (C-11)
+      - HUM-2의 5분 시연 리허설이 통과다 (C-12)
 tasks:
   - id: BOOT-1
     milestone: M0
@@ -33,36 +63,44 @@ tasks:
         text: 사람이 첫 도메인 milestone과 task 분해를 승인했다
         check: {type: manual, how: "PLAN.yaml에 proposed로 추가한 milestone과 task의 proposed 표시를 사람이 제거한다"}
     size: M
-  # M1: 3D 에셋. 근거와 세부 기준은 blender/docs/ASSET_PLAN.md(1절 완료 기준, 5절 작업 순서).
+  # M1 에셋: docs/plan/01-assets.md
   - id: ASSET-1
     milestone: M1
     type: feature
     title: 에셋 공용 도구와 기준
-    why: 모델마다 같은 코드를 복사하지 않고, 노드 이름·기준점·재현성 검사를 사람의 눈이 아니라 명령으로 하기 위해 (ASSET_PLAN 3절)
+    why: 모델마다 같은 코드를 복사하지 않고, 노드 이름·기준점·재현성 검사를 사람의 눈이 아니라 명령으로 하기 위해 (ASSET_PLAN 3절, spec 01-assets 3절)
     depends_on: [BOOT-1]
-    scope: [blender/**]
+    scope: [blender/**, docs/spec/01-assets.md, docs/spec/DECISIONS.md]
     acceptance:
       - id: A1
         text: 시험용 모델 스크립트가 명령줄에서 성공하고 GLB와 PNG를 임시 폴더에만 만든다
         check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-selftest\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$out\" && test -f \"$out/selftest.glb\" && test -f \"$out/selftest.png\""}
       - id: A2
         text: check_glb.py가 시험용 GLB를 통과시키고, 노드 이름을 하나 뺀 시험용 GLB는 실패시킨다
-        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-check\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$out\" && python3 blender/scripts/check_glb.py selftest --glb \"$out/selftest.glb\" && ! python3 blender/scripts/check_glb.py selftest --glb \"$out/selftest_missing_node.glb\""}
+        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-check\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$out\" && test -f \"$out/selftest_missing_node.glb\" && python3 blender/scripts/check_glb.py selftest --glb \"$out/selftest.glb\" && ! python3 blender/scripts/check_glb.py selftest --glb \"$out/selftest_missing_node.glb\""}
       - id: A3
-        text: 같은 스크립트를 두 번 실행한 GLB가 바이트 단위로 같다 (ASSET_PLAN 3.5절). 다르면 task를 멈추고 보고한다
-        check: {type: command, run: "a=\"${TMPDIR:-/tmp}/asset-repro-a\"; b=\"${TMPDIR:-/tmp}/asset-repro-b\"; rm -rf \"$a\" \"$b\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$a\" && blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$b\" && cmp \"$a/selftest.glb\" \"$b/selftest.glb\""}
+        text: 같은 스크립트를 두 번 실행한 GLB가 check_glb.py --same으로 같다 (sha256 동일을 먼저 보고, 다르면 D-32 정규화 비교. 통과 기준을 출력한다)
+        check: {type: command, run: "a=\"${TMPDIR:-/tmp}/asset-repro-a\"; b=\"${TMPDIR:-/tmp}/asset-repro-b\"; rm -rf \"$a\" \"$b\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$a\" && blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$b\" && python3 blender/scripts/check_glb.py --same \"$a/selftest.glb\" \"$b/selftest.glb\""}
       - id: A4
-        text: blender/exports와 blender/renders에 시험용 파일이 없다
-        check: {type: command, run: "test -z \"$(git status --porcelain blender/exports blender/renders)\""}
+        text: check_glb.py --same가 정점 하나를 1 mm 옮긴 GLB와 재질 값 하나를 바꾼 GLB를 다르다고 판정한다 (selftest.py가 두 변형을 만든다)
+        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-same\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$out\" && test -f \"$out/selftest_moved_vertex.glb\" && test -f \"$out/selftest_changed_material.glb\" && ! python3 blender/scripts/check_glb.py --same \"$out/selftest.glb\" \"$out/selftest_moved_vertex.glb\" && ! python3 blender/scripts/check_glb.py --same \"$out/selftest.glb\" \"$out/selftest_changed_material.glb\""}
+      - id: A5
+        text: blender/exports와 blender/renders에 시험용 파일이 없고(작업 트리와 commit 모두), Python 캐시가 git에 잡히지 않는다
+        check: {type: command, run: "test -z \"$(git status --porcelain --untracked-files=all blender)\" && ! git ls-files blender/exports blender/renders | grep -q selftest && git check-ignore -q blender/scripts/_lib/__pycache__/contract.cpython-312.pyc"}
+      - id: A6
+        text: contract.py의 라인 치수 상수가 ASSET_PLAN 2.1절 값이다 (D-31, 상수 이름은 D-43)
+        check: {type: command, run: "python3 -c \"import sys; sys.path.insert(0, 'blender/scripts/_lib'); import contract as c; want = {'BELT_WIDTH': 0.30, 'BELT_TOP_HEIGHT': 0.80, 'BELT_LENGTH': 3.0, 'POLISHER_OFFSET': 1.0, 'INSPECT_OFFSET': 2.0, 'CHIP_SIZE': (0.11, 0.08, 0.012)}; got = {k: getattr(c, k, None) for k in want}; got = {k: tuple(v) if isinstance(v, (list, tuple)) else v for k, v in got.items()}; bad = {k: got[k] for k in want if got[k] != want[k]}; print(bad or 'ok'); sys.exit(1 if bad else 0)\""}
+      - id: A7
+        text: ASSET_PLAN이 치수 확정(D-31)과 재현성 대체 기준(D-32)을 가리키고, 대체 기준에 사람 승인을 요구하는 문장이 없다
+        check: {type: command, run: "grep -q 'D-31' blender/docs/ASSET_PLAN.md && grep -q 'D-32' blender/docs/ASSET_PLAN.md && ! grep -qF '사람이 승인하고 README 7절과 ARCHITECTURE 11절을 먼저 고친 뒤에만 쓴다' blender/docs/ASSET_PLAN.md"}
     size: M
-    proposed: true
   - id: ASSET-2
     milestone: M1
     type: feature
     title: 컨베이어 모델
     why: 컨베이어의 기준점(belt_*, inspect_point, mount_*)이 라인 전체 배치의 원본이므로 가장 먼저 만든다 (ASSET_PLAN 2.2절, 4절)
     depends_on: [ASSET-1]
-    scope: [blender/**]
+    scope: [blender/**, docs/spec/01-assets.md, docs/spec/DECISIONS.md]
     acceptance:
       - id: A1
         text: 모델 스크립트가 명령줄에서 성공하고 exports/conveyor.glb와 renders/conveyor.png를 만든다
@@ -71,48 +109,47 @@ tasks:
         text: ASSET_PLAN 3.4절 검사를 통과한다
         check: {type: command, run: "python3 blender/scripts/check_glb.py conveyor"}
       - id: A3
-        text: 임시 폴더에 다시 만든 GLB가 commit한 GLB와 바이트 단위로 같다
-        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-conveyor\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/conveyor.py -- --out \"$out\" && cmp \"$out/conveyor.glb\" blender/exports/conveyor.glb"}
+        text: 임시 폴더에 다시 만든 GLB가 commit한 GLB와 check_glb.py --same으로 같다
+        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-conveyor\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/conveyor.py -- --out \"$out\" && python3 blender/scripts/check_glb.py --same \"$out/conveyor.glb\" blender/exports/conveyor.glb"}
       - id: A4
-        text: 미리보기에서 형상이 스크립트 docstring의 명세와 맞다
-        check: {type: manual, how: "blender/renders/conveyor.png를 보고 docstring의 부품(프레임, 다리, 벨트, 롤러, 드럼, feeder, outlet)이 모두 보이는지, 비례가 어색하지 않은지 판정"}
-      - id: A5
-        text: ASSET_PLAN 2.1절 라인 치수를 확정해 contract.py와 ASSET_PLAN에 같은 값으로 적었다
-        check: {type: manual, how: "contract.py와 ASSET_PLAN 2.1절의 벨트 폭·높이·길이, 장비·검사 지점 위치를 사람이 미리보기와 함께 승인"}
+        text: contract.py의 라인 치수가 ASSET_PLAN 2.1절 표의 값과 같고, 2.1절이 확정값으로 적혀 있다 (spec 01 3절, 기존 A5 대체)
+        check:
+          type: command
+          run: |
+            python3 -c "import sys; sys.path.insert(0, 'blender/scripts/_lib'); import contract as c; want = {'BELT_WIDTH': 0.30, 'BELT_TOP_HEIGHT': 0.80, 'BELT_LENGTH': 3.0, 'POLISHER_OFFSET': 1.0, 'INSPECT_OFFSET': 2.0, 'CHIP_SIZE': (0.11, 0.08, 0.012)}; got = {k: getattr(c, k, None) for k in want}; got = {k: tuple(v) if isinstance(v, (list, tuple)) else v for k, v in got.items()}; bad = {k: got[k] for k in want if got[k] != want[k]}; print(bad or 'ok'); sys.exit(1 if bad else 0)" \
+            && grep -qF '| 벨트 폭 | 0.30 m |' blender/docs/ASSET_PLAN.md \
+            && grep -qF '| 벨트 윗면 높이 | 0.80 m |' blender/docs/ASSET_PLAN.md \
+            && grep -qF '| 벨트 길이 | 3.0 m |' blender/docs/ASSET_PLAN.md \
+            && grep -qF '| 연마·세정 장비 위치 | 벨트 시작에서 1.0 m |' blender/docs/ASSET_PLAN.md \
+            && grep -qF '| 검사 지점 | 벨트 시작에서 2.0 m |' blender/docs/ASSET_PLAN.md \
+            && grep -qF '| 칩 시연 크기 | 0.11 × 0.08 × 0.012 m' blender/docs/ASSET_PLAN.md \
+            && ! grep -qF 'ASSET-2(컨베이어) 리뷰에서 확정' blender/docs/ASSET_PLAN.md
     size: M
-    proposed: true
   - id: ASSET-3
     milestone: M1
     type: feature
     title: 연마·세정 장비 모델
     why: 진동(body 흔들림)과 회전(rotor)을 보여 줄 장비이며, 불량 원인 가정의 중심이다 (ARCHITECTURE 2절, ASSET_PLAN D3)
     depends_on: [ASSET-2]
-    scope: [blender/**]
+    scope: [blender/**, docs/spec/01-assets.md, docs/spec/DECISIONS.md]
     acceptance:
       - id: A1
         text: 모델 스크립트가 명령줄에서 성공하고 exports/polisher.glb와 renders/polisher.png를 만든다
         check: {type: command, run: "blender --background --factory-startup --python blender/scripts/polisher.py && test -f blender/exports/polisher.glb && test -f blender/renders/polisher.png"}
       - id: A2
-        text: ASSET_PLAN 3.4절 검사를 통과한다
+        text: ASSET_PLAN 3.4절 검사를 통과한다. body와 rotor가 분리되어 있고 rotor는 body의 자식, 고정부는 body 밖에 있다 (기존 A5 포함)
         check: {type: command, run: "python3 blender/scripts/check_glb.py polisher"}
       - id: A3
-        text: 임시 폴더에 다시 만든 GLB가 commit한 GLB와 바이트 단위로 같다
-        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-polisher\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/polisher.py -- --out \"$out\" && cmp \"$out/polisher.glb\" blender/exports/polisher.glb"}
-      - id: A4
-        text: 미리보기에서 형상이 스크립트 docstring의 명세와 맞다
-        check: {type: manual, how: "blender/renders/polisher.png를 보고 고정부(다리, 받침), 문형 프레임, 모터 하우징, 세정 노즐, 연마 헤드가 보이는지, 비례가 어색하지 않은지 판정"}
-      - id: A5
-        text: body와 rotor가 분리되어 있고 rotor는 body의 자식, 고정부는 body 밖에 있다
-        check: {type: command, run: "python3 blender/scripts/check_glb.py polisher"}
+        text: 임시 폴더에 다시 만든 GLB가 commit한 GLB와 check_glb.py --same으로 같다
+        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-polisher\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/polisher.py -- --out \"$out\" && python3 blender/scripts/check_glb.py --same \"$out/polisher.glb\" blender/exports/polisher.glb"}
     size: M
-    proposed: true
   - id: ASSET-4
     milestone: M1
     type: feature
     title: 검사 카메라 모델
-    why: web의 캡처 카메라가 capture_origin 위치에 놓이므로, 카메라가 검사 지점 바로 위에 있어야 한다 (ASSET_PLAN 2.3절)
+    why: web의 캡처 카메라가 capture_origin 위치에 놓이므로, 카메라가 검사 지점 바로 위, 캡처 화각을 계산할 수 있는 높이에 있어야 한다 (ASSET_PLAN 2.3절, spec 01 3절, 07 7절)
     depends_on: [ASSET-2]
-    scope: [blender/**]
+    scope: [blender/**, docs/spec/01-assets.md, docs/spec/DECISIONS.md]
     acceptance:
       - id: A1
         text: 모델 스크립트가 명령줄에서 성공하고 exports/inspection_camera.glb와 renders/inspection_camera.png를 만든다
@@ -121,32 +158,507 @@ tasks:
         text: ASSET_PLAN 3.4절 검사를 통과한다
         check: {type: command, run: "python3 blender/scripts/check_glb.py inspection_camera"}
       - id: A3
-        text: 임시 폴더에 다시 만든 GLB가 commit한 GLB와 바이트 단위로 같다
-        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-inspection-camera\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/inspection_camera.py -- --out \"$out\" && cmp \"$out/inspection_camera.glb\" blender/exports/inspection_camera.glb"}
+        text: 임시 폴더에 다시 만든 GLB가 commit한 GLB와 check_glb.py --same으로 같다
+        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-inspection-camera\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/inspection_camera.py -- --out \"$out\" && python3 blender/scripts/check_glb.py --same \"$out/inspection_camera.glb\" blender/exports/inspection_camera.glb"}
       - id: A4
-        text: 미리보기에서 형상이 스크립트 docstring의 명세와 맞다
-        check: {type: manual, how: "blender/renders/inspection_camera.png를 보고 기둥, 암, 카메라 하우징, 렌즈, 링 조명이 보이는지, 비례가 어색하지 않은지 판정"}
-      - id: A5
-        text: mount_camera에 배치했을 때 capture_origin의 수평 위치가 inspect_point와 1 mm 안에서 같고 벨트 윗면보다 위에 있다
-        check: {type: command, run: "python3 blender/scripts/check_glb.py --assembly"}
+        text: mount_camera에 배치했을 때 capture_origin의 수평 위치가 inspect_point와 1 mm 안에서 같고, 칩 윗면(벨트 윗면 + CHIP_SIZE 두께)보다 0.20~0.45 m 위다. --assembly가 통과하고 JSON에 capture_offset_xz_m, capture_height_above_chip_m을 낸다 (D-44)
+        check:
+          type: command
+          run: |
+            f="${TMPDIR:-/tmp}/asset-assembly.json"
+            python3 blender/scripts/check_glb.py --assembly > "$f" && python3 -c "import json, sys; d = json.load(open(sys.argv[1])); h = d['capture_height_above_chip_m']; e = d['capture_offset_xz_m']; print('height', h, 'offset', e); sys.exit(0 if 0.20 <= h <= 0.45 and e <= 0.001 else 1)" "$f"
     size: S
-    proposed: true
   - id: ASSET-5
     milestone: M1
     type: feature
     title: 라인 조립 미리보기와 에셋 문서 정리
-    why: web 전에 전체 라인의 비례와 가독성을 한 번 거르고, 모델 목록 상태를 실제와 맞춘다 (ASSET_PLAN 3.3절, 7절)
+    why: web 전에 전체 라인 배치를 한 장으로 남기고(외형 판정은 HUM-1 M-01), 모델 목록을 실제와 맞추고, 에셋 검사를 공통 verify에 넣는다 (ASSET_PLAN 3.3절, spec 10 4절, D-05)
     depends_on: [ASSET-3, ASSET-4]
-    scope: [blender/**]
+    scope: [blender/**, agent/config.yaml, docs/spec/01-assets.md, docs/spec/DECISIONS.md]
     acceptance:
       - id: A1
         text: line_preview.py가 exports의 GLB를 배치해 renders/line.png를 만든다
         check: {type: command, run: "blender --background --factory-startup --python blender/scripts/line_preview.py && test -f blender/renders/line.png"}
       - id: A2
-        text: 조립한 라인의 비례와 가독성이 시연에 맞다
-        check: {type: manual, how: "renders/line.png 원본과 약 750 px 축소본에서 칩이 식별되는지, 장비가 칩 경로를 가리지 않는지, 롤러·칩 이동만으로 가동이 읽힐 것 같은지(D4) 판정"}
-      - id: A3
         text: README 4절 모델 목록의 상태와 D2(feeder·outlet은 컨베이어 스크립트 안)가 반영되었다
         check: {type: command, run: "! grep -q '미착수' blender/README.md"}
+      - id: A3
+        text: agent/config.yaml verify에 spec 10 4절의 assets 명령이 그대로 있다
+        check: {type: command, run: "python3 -c \"import sys, yaml; v = yaml.safe_load(open('agent/config.yaml'))['verify']; want = {'name': 'assets', 'run': 'python3 blender/scripts/check_glb.py conveyor && python3 blender/scripts/check_glb.py polisher && python3 blender/scripts/check_glb.py inspection_camera && python3 blender/scripts/check_glb.py --assembly'}; sys.exit(0 if want in v else 1)\""}
+      - id: A4
+        text: assets 명령이 통과한다
+        check: {type: command, run: "python3 blender/scripts/check_glb.py conveyor && python3 blender/scripts/check_glb.py polisher && python3 blender/scripts/check_glb.py inspection_camera && python3 blender/scripts/check_glb.py --assembly"}
     size: S
-    proposed: true
+  # M2~M3 server: docs/plan/02-server-core.md(SRV-1·3), 03-vibration.md(SRV-2), 06-internal-api.md(SRV-4), 04-products.md(SRV-5), 05-mqtt.md(SRV-6), 08-dataset-pdm.md(SRV-7)
+  - id: SRV-1
+    milestone: M2
+    type: feature
+    title: server 골격, 설정, 시계, Makefile
+    why: 모든 server task가 쓰는 패키지 구조·설정 로딩·시계 주입·테스트 fixture·검증 진입점을 먼저 만든다 (spec 02 1·2·6·8·9절, 09 1~4·8절, 10 2절)
+    depends_on: [BOOT-1]
+    scope: [server/**, config/**, Makefile, .gitignore, agent/config.yaml, docs/spec/02-server-core.md, docs/spec/09-runtime.md, docs/spec/DECISIONS.md]
+    acceptance:
+      - id: A1
+        text: server 단위 테스트 전체가 통과한다
+        check: {type: command, run: "make server-test"}
+      - id: A2
+        text: 설정이 기본값 로드, overlay 깊은 병합(딕셔너리 재귀, 리스트·값 교체), 환경 변수 우선, 모르는 키·범위 밖 값의 키 경로 오류, 저장소 루트 기준 상대 경로, 키 정렬 JSON의 config_sha256을 만족한다 (10 3.1절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_config.py"}
+      - id: A3
+        text: iso_ms가 밀리초 3자리·버림(…999.9 ms가 다음 초로 올라가지 않음)·Z 접미사로 A-02 정규식에 맞고, splitmix64(0)이 0xE220A8397B1DCDAF다
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_clock.py server/tests/test_seeds.py"}
+      - id: A4
+        text: 저장소 루트에서 serve가 Broker 없이 기동해 /healthz에 200 status ok로 답하고 IMAGE_ROOT 아래 products/와 ground_truth/를 만든다 (02 9절)
+        check:
+          type: command
+          run: |
+            make venv >/dev/null || exit 1
+            root=$(mktemp -d)
+            HTTP_PORT=18080 IMAGE_ROOT="$root" MQTT_URL=mqtt://127.0.0.1:1 server/.venv/bin/python -m factory_simulator serve >"$root/serve.log" 2>&1 &
+            pid=$!
+            ok=1
+            for i in $(seq 40); do
+              if curl -fsS http://127.0.0.1:18080/healthz | grep -Eq '"status" *: *"ok"'; then ok=0; break; fi
+              sleep 0.25
+            done
+            kill "$pid"; wait "$pid"
+            test -d "$root/products" && test -d "$root/ground_truth" || ok=1
+            [ "$ok" -eq 0 ] || cat "$root/serve.log"
+            exit "$ok"
+      - id: A5
+        text: 모르는 설정 키가 있으면 serve가 기동하지 않고 종료 코드 2로 끝나며 오류에 키 경로(http.bogus_key)가 나온다 (02 8절)
+        check:
+          type: command
+          run: |
+            make venv >/dev/null || exit 1
+            f=$(mktemp)
+            printf 'http:\n  bogus_key: 1\n' > "$f"
+            FSIM_CONFIG="$f" server/.venv/bin/python -c "import subprocess, sys; r = subprocess.run([sys.executable, '-m', 'factory_simulator', 'serve'], capture_output=True, text=True, timeout=20); out = r.stdout + r.stderr; print(r.returncode, out[-500:]); sys.exit(0 if r.returncode == 2 and 'http.bogus_key' in out else 1)"
+      - id: A6
+        text: .gitignore에 spec 09 8절 항목이 모두 있다
+        check: {type: command, run: "for p in 'server/.venv/' '**/__pycache__/' '.pytest_cache/' 'web/node_modules/' 'web/dist/' 'data/' 'pdm-data/' '.env'; do grep -qxF \"$p\" .gitignore || { echo \"missing $p\"; exit 1; }; done"}
+      - id: A7
+        text: agent/config.yaml verify에 spec 10 4절의 server-unit 명령이 그대로 있다
+        check: {type: command, run: "python3 -c \"import sys, yaml; v = yaml.safe_load(open('agent/config.yaml'))['verify']; sys.exit(0 if {'name': 'server-unit', 'run': 'make server-test'} in v else 1)\""}
+      - id: A8
+        text: server/requirements.txt와 requirements-dev.txt의 직접 의존이 모두 == 로 고정되어 있다 (D-06, D-11)
+        check: {type: command, run: "test -f server/requirements.txt && test -f server/requirements-dev.txt && ! grep -hvE '^(#.*|-r requirements\\.txt|[A-Za-z0-9_.-]+(\\[[A-Za-z0-9_,-]+\\])?==[0-9][^ ;]*)?$' server/requirements.txt server/requirements-dev.txt"}
+    size: M
+  - id: SRV-2
+    milestone: M2
+    type: feature
+    title: 진동·온도 모델과 chunk 생성 루프
+    why: Fault Level에 따라 RMS·BPFO 포락 진폭이 단조 증가하는 합성 진동을 샘플 시계에 맞춰 만든다. interactive와 dataset-pdm이 같은 코드를 쓴다 (D-17, D-18, D-19, D-36, C-06, C-07)
+    depends_on: [SRV-1]
+    scope: [server/**, config/**, docs/spec/03-vibration.md, docs/spec/DECISIONS.md]
+    acceptance:
+      - id: A1
+        text: 진동 모델 테스트 전체가 통과한다 (s(f) 표, 결정성, rpm 0, Kurtosis, 30·60 Hz 스펙트럼, 온도 55.0·25.0 ± 0.3 °C 등 10 3.2절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_vibration_model.py server/tests/test_vibration_model.py::test_severity_table"}
+      - id: A2
+        text: f = 0, 2, …, 10에서 x축 RMS와 y축 포락 스펙트럼의 BPFO 진폭이 순증가하고, BPFO 진폭이 f=10에서 20~300 Hz 중앙값의 10배 이상, f=0에서 3배 미만이다 (C-06)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_vibration_model.py::test_rms_increases_with_fault_level server/tests/test_vibration_model.py::test_bpfo_envelope_increases_with_fault_level"}
+      - id: A3
+        text: rpm·s가 일정하면 generate(0, 2000)과 generate(0, 1000) + generate(1000, 1000)(새 인스턴스)이 노이즈를 포함해 atol 1e-9로 같다 (03 6절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_vibration_model.py::test_chunk_invariance"}
+      - id: A4
+        text: chunk 하나(1,000 × 3) 생성이 100회 평균 5 ms 이하다
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_vibration_model.py::test_chunk_generation_under_5ms"}
+      - id: A5
+        text: 가짜 시계로 반복마다 0~5 ms 지연을 넣어 300초 동안 3,000 chunk, 모든 발행 시각이 timestamp + 0.1초 이상 + 0.2초 미만, seq 0~2999 연속, timestamp가 100 ms 격자다 (C-07)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_vibration_loop.py::test_publish_times_stay_on_sample_clock"}
+      - id: A6
+        text: 가짜 시계를 5초 건너뛰면 WARNING 한 번과 seq 50 증가, chunk 구간 도중 Fault Level 변경은 다음 chunk부터 반영된다 (D-17, D-36)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_vibration_loop.py::test_gap_skips_with_warning server/tests/test_vibration_loop.py::test_state_snapshot_at_chunk_start"}
+      - id: A7
+        text: fs < 2.5·f_res, chunk_s × fs가 정수가 아님, d ≥ D인 설정을 키 경로와 함께 거부한다 (03 3절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_config.py::test_vibration_constraints"}
+      - id: A8
+        text: server 단위 테스트 전체가 통과한다
+        check: {type: command, run: "make server-test"}
+    size: M
+  - id: SRV-3
+    milestone: M2
+    type: feature
+    title: LineState, 라인 시계, 투입과 불량 추첨
+    why: 칩 위치·투입·만료가 한 시간축(line_time)을 쓰고, 불량이 투입 시점 severity로 정해져야 web과 Ground Truth가 어긋나지 않는다 (D-12, D-13, D-15, C-03, C-06)
+    depends_on: [SRV-2]
+    scope: [server/**, config/**, docs/spec/02-server-core.md, docs/spec/04-products.md, docs/spec/DECISIONS.md]
+    acceptance:
+      - id: A1
+        text: 상태 전이가 production_active 파생, 렌더러 교체 시 in_flight 비움, 이전 세션의 늦은 끊김 무시, 현재 렌더러가 아닌 visibility 무시, fault level 검증, 명령 결과 APPLIED/NO_CHANGE, listener에 바뀐 필드 집합 전달을 만족한다 (02 3·4절, 10 3.1절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_state.py server/tests/test_state.py::test_late_disconnect_keeps_new_renderer"}
+      - id: A2
+        text: 가짜 시계(tick 0.05초)로 활성 300초에 투입 150건, spawn_line_time 간격이 정확히 2.0 (C-03)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_line_clock.py::test_active_300s_spawns_150 server/tests/test_line_clock.py::test_spawn_interval_exact"}
+      - id: A3
+        text: STOP·숨김 동안 line_time과 투입이 멈추고 재개 후 이어지며, tick이 1초 늦어도 예정 시각이 밀리지 않고, 만료가 line_time 60초 기준이다(STOP 중 벽시계 120초에도 만료 없음) (10 3.1절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_line_clock.py server/tests/test_line_clock.py::test_expiry_uses_line_time"}
+      - id: A4
+        text: s = 0.7482에서 200,000개의 불량 비율이 p ± 4σ, 유형 비율이 각 1/3 ± 4σ (C-06)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_products_draw.py::test_defect_ratio_matches_p server/tests/test_products_draw.py::test_defect_type_ratio"}
+      - id: A5
+        text: p(s) 표 일치, 파라미터가 범위 안이고 반폭이 margin을 포함해 칩 윗면 안, (seed, product_seq)가 같으면 같은 defect와 render_seed (04 3·4절, 10 3.3절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_products_draw.py server/tests/test_products_draw.py::test_defect_within_chip_top"}
+      - id: A6
+        text: products/에 P-00000007.jpg, .P-00000009.jpg.tmp, readme.txt가 있으면 기동 뒤 다음 발급이 P-00000008이고 tmp가 지워진다 (04 6절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_products_ids.py::test_next_id_after_scan"}
+      - id: A7
+        text: server 단위 테스트 전체가 통과한다
+        check: {type: command, run: "make server-test"}
+    size: M
+  - id: SRV-4
+    milestone: M2
+    type: feature
+    title: WebSocket 렌더러 세션과 HTTP API
+    why: server가 상태의 원본이고 web은 요청과 표시만 하므로, 렌더러 연결·교체·가시성과 상태 전송, 로컬 조작 경로가 먼저 있어야 한다 (D-12, D-14, D-22, spec 06)
+    depends_on: [SRV-3]
+    scope: [server/**, config/**, docs/spec/06-internal-api.md, docs/spec/02-server-core.md, docs/spec/DECISIONS.md]
+    acceptance:
+      - id: A1
+        text: 연결하면 hello(06 2.2절 필드, line 두 키, chip·capture·render 절 전체) 다음 state가 오고, visibility visible 직후 첫 product.spawn, 가짜 시계 2초 뒤 두 번째가 온다
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_ws.py::test_hello_then_state server/tests/test_ws.py::test_first_spawn_after_visible"}
+      - id: A2
+        text: 두 번째 연결이 생기면 첫 연결이 superseded를 받고 코드 4001로 닫힌다. hidden이면 투입이 멈춘다. 잘못된 메시지에 error를 보내고 연결을 유지한다 (D-14, 06 2절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_ws.py server/tests/test_ws.py::test_second_connection_supersedes_first"}
+      - id: A3
+        text: /healthz, GET /api/state, PUT /api/fault-level(범위 밖 422 invalid_fault_level), POST /api/conveyor(source local, command_id local- + 16진수 12자리, 틀린 command 422 invalid_command와 REJECTED 기록), /models/{name}.glb(model/gltf-binary, 없으면 404), 정적 파일과 index.html fallback, web_dist 없으면 / 503, 오류 본문 형식(invalid_request 포함) (06 3·4절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_http.py server/tests/test_http.py::test_web_dist_missing_503"}
+      - id: A4
+        text: server 단위 테스트 전체가 통과한다
+        check: {type: command, run: "make server-test"}
+    size: M
+  - id: SRV-5
+    milestone: M3
+    type: feature
+    title: 제품 이미지 업로드, 저장, Ground Truth
+    why: 업로드된 제품마다 이미지 rename → Ground Truth 한 줄 → Product Created 순서를 지켜야 소비자가 파일과 Ground Truth를 믿을 수 있다 (AGREEMENTS A-06~A-08, D-20, D-37, C-04)
+    depends_on: [SRV-4]
+    scope: [server/**, config/**, docs/spec/04-products.md, docs/spec/06-internal-api.md, docs/spec/DECISIONS.md]
+    acceptance:
+      - id: A1
+        text: publish_product가 불릴 때 최종 파일이 있고 Ground Truth 마지막 줄이 그 제품이며 tmp 파일이 없다 (C-04)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_upload.py::test_publish_after_file_and_ground_truth"}
+      - id: A2
+        text: 06 3절 업로드 표의 오류 코드가 각 입력에서 나오고, 실패 뒤 in_flight가 남는다(storage_error 제외). already_exists는 덮어쓰지 않는다
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_upload.py::test_error_codes server/tests/test_upload.py::test_already_exists_not_overwritten"}
+      - id: A3
+        text: Ground Truth 쓰기 실패면 500 storage_error, 최종 이미지 없음, publish_product 호출 없음, products.jsonl 크기가 쓰기 전과 같다 (D-37)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_upload.py::test_ground_truth_failure_rolls_back"}
+      - id: A4
+        text: 마지막 줄이 줄바꿈 없이 잘린 products.jsonl로 기동한 뒤 업로드하면 모든 줄이 JSON으로 읽히고 새 제품 줄이 마지막이다 (04 8절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_upload.py::test_truncated_ground_truth_is_repaired"}
+      - id: A5
+        text: Product Created Payload에 A-06 네 필드만 있고 A-08 Ground Truth 필드 이름이 없으며 product_id·timestamp 정규식에 맞는다. Ground Truth 줄이 A-08 필드를 모두 가진다
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_upload.py::test_product_payload_has_no_ground_truth_fields server/tests/test_upload.py::test_ground_truth_fields"}
+      - id: A6
+        text: 이미지 GET이 200 image/jpeg와 immutable Cache-Control, 형식 오류 400, 없는 파일 404를 돌려준다. 업로드 성공 뒤 created·recent_products(최대 6개)가 갱신된다 (06 3절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_upload.py server/tests/test_http.py::test_image_get"}
+      - id: A7
+        text: server 단위 테스트 전체가 통과한다
+        check: {type: command, run: "make server-test"}
+    size: M
+  - id: SRV-6
+    milestone: M3
+    type: feature
+    title: MQTT adapter와 Conveyor Control 수신
+    why: 센서·제품·라인 상태를 AGREEMENTS 형식으로 발행하고 STOP/START를 받아 즉시 적용해야 다른 Component와 연동된다 (A-01~A-06, A-11, A-12, D-08, D-09, C-02, C-05)
+    depends_on: [SRV-5]
+    scope: [server/**, config/**, Makefile, agent/config.yaml, docs/spec/05-mqtt.md, docs/spec/02-server-core.md, docs/spec/DECISIONS.md]
+    acceptance:
+      - id: A1
+        text: payloads.sensor/product/status/offline이 A-03·A-06·A-12 예시와 필드·형식이 같고, parse_control이 A-11의 정상·오류 입력마다 올바른 결과와 error 코드(retained_ignored 포함)를 낸다 (10 3.4절 단위)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_mqtt_payloads.py server/tests/test_mqtt_payloads.py::test_parse_control_cases"}
+      - id: A2
+        text: Docker Mosquitto에 붙은 앱이 3초 동안 센서 30 ± 3개(각 1,000샘플, JSON 40 KB 미만, seq 연속, timestamp 100 ms 간격)를 발행하고, 새 구독자가 retained Line Status(online true)를 받으며, 상태 변화 없이 4초 동안 Line Status를 1초 ± 0.3초 간격으로 3개 이상 받는다 (C-02, D-48)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_mqtt_broker.py::test_sensor_rate_and_size server/tests/test_mqtt_broker.py::test_retained_status_online server/tests/test_mqtt_broker.py::test_status_published_every_second"}
+      - id: A3
+        text: STOP 발행 뒤 0.5초 안에 Line Status가 STOPPED, motor_rpm 0, last_command.result APPLIED, 같은 command_id다. START → RUNNING, 같은 명령 반복 → NO_CHANGE (C-05)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_mqtt_broker.py::test_stop_applied_within_half_second server/tests/test_mqtt_broker.py::test_start_and_repeat"}
+      - id: A4
+        text: 앱 시작 전 retained STOP은 적용되지 않고(RUNNING, error retained_ignored), 잘못된 JSON은 REJECTED invalid_json이다 (A-11)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_mqtt_broker.py::test_retained_command_ignored server/tests/test_mqtt_broker.py::test_invalid_json_rejected"}
+      - id: A5
+        text: broker 컨테이너 재시작 뒤 15초 안에 재연결해 Line Status를 다시 발행하고, 정상 종료하면 retained Line Status가 {"schema_version":1,"online":false}다 (05 5절, 02 9절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_mqtt_broker.py::test_reconnect_after_broker_restart server/tests/test_mqtt_broker.py::test_offline_on_shutdown"}
+      - id: A6
+        text: in_flight 제품을 업로드하면 Product Created를 QoS 1로 받는다
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_mqtt_broker.py::test_product_created_qos1"}
+      - id: A7
+        text: 연동 테스트에 skip 경로가 없다(Docker를 못 쓰면 실패, 10 1절, D-09)
+        check: {type: command, run: "test -f server/tests/test_mqtt_broker.py && ! grep -Eq 'pytest\\.skip|mark\\.skip|skipif|importorskip' server/tests/test_mqtt_broker.py server/tests/conftest.py"}
+      - id: A8
+        text: agent/config.yaml verify에 spec 10 4절의 server-docker 명령이 그대로 있고 통과한다
+        check: {type: command, run: "python3 -c \"import sys, yaml; v = yaml.safe_load(open('agent/config.yaml'))['verify']; sys.exit(0 if {'name': 'server-docker', 'run': 'make server-docker-test'} in v else 1)\" && make server-docker-test"}
+      - id: A9
+        text: server 단위 테스트 전체가 통과한다
+        check: {type: command, run: "make server-test"}
+    size: M
+  - id: SRV-7
+    milestone: M3
+    type: feature
+    title: dataset-pdm 모드
+    why: PdM 학습용 진동 데이터셋을 runtime과 같은 코드·같은 chunk 경계로, 같은 seed면 바이트 단위로 같게 만든다 (AGREEMENTS A-13, spec 08, C-08)
+    depends_on: [SRV-2]
+    scope: [server/**, config/**, docs/spec/08-dataset-pdm.md, docs/spec/DECISIONS.md]
+    acceptance:
+      - id: A1
+        text: --levels 0,10 --seconds-per-level 2로 두 번 만든 모든 .npy와 manifest.json이 바이트 단위로 같다 (C-08)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_dataset_pdm.py::test_same_seed_identical_bytes"}
+      - id: A2
+        text: manifest가 A-13 필드를 갖고 sha256이 파일과 맞으며, 배열 shape (20000, 3)·(20,), dtype float32, 값이 소수 4자리로 양자화되어 있다. L10의 첫 1,000샘플이 같은 model_seed의 generate(0, 1000, 1800, 1.0)을 반올림한 값과 같다. 비어 있지 않은 --out이면 종료 코드 2다 (10 3.7절)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_dataset_pdm.py server/tests/test_dataset_pdm.py::test_matches_runtime_model server/tests/test_dataset_pdm.py::test_nonempty_out_exit_2"}
+      - id: A3
+        text: 저장소 루트에서 CLI가 데이터셋을 만들고 manifest.json이 있으며, 같은 --out으로 다시 실행하면 종료 코드 2다 (08 1·4절)
+        check:
+          type: command
+          run: |
+            make venv >/dev/null || exit 1
+            out="$(mktemp -d)/v1"
+            server/.venv/bin/python -m factory_simulator dataset-pdm --out "$out" --levels 0,10 --seconds-per-level 1 && test -f "$out/manifest.json" && test -f "$out/segments/L10.vib.npy" || exit 1
+            server/.venv/bin/python -m factory_simulator dataset-pdm --out "$out" --levels 0 --seconds-per-level 1
+            test $? -eq 2
+      - id: A4
+        text: server 단위 테스트 전체가 통과한다
+        check: {type: command, run: "make server-test"}
+    size: S
+  # M4 web: docs/plan/07-web.md
+  - id: WEB-1
+    milestone: M4
+    type: feature
+    title: web 골격, WebSocket client, 라인 시계, 화면 틀
+    why: 씬·결함·캡처를 얹기 전에 server와의 메시지 파싱·재연결·라인 시계 추정과 와이어프레임 화면 틀, web 검증 진입점이 있어야 한다 (spec 07 1·3·8·9절, D-10, D-11, D-12)
+    depends_on: [SRV-1]
+    scope: [web/**, Makefile, agent/config.yaml, docs/spec/07-web.md, docs/spec/DECISIONS.md]
+    acceptance:
+      - id: A1
+        text: web 타입 검사·단위 테스트·빌드가 통과한다 (C-10)
+        check: {type: command, run: "make web-check"}
+      - id: A2
+        text: protocol.ts가 06의 예시 메시지를 파싱하고 필드 누락·타입 오류면 null, lineClock이 활성 중 경과만큼 증가·1.5초 상한·비활성 고정·새 state로 맞춤, mulberry32가 알려진 값을 낸다 (10 3.5절)
+        check: {type: command, run: "make web-install >/dev/null && cd web && npx vitest run tests/protocol.test.ts tests/lineClock.test.ts tests/prng.test.ts"}
+      - id: A3
+        text: package.json 의존이 모두 정확한 버전(^·~ 없음)이고 package-lock.json이 있으며, scripts가 dev·build·typecheck(tsc --noEmit)·test(vitest run)이고 tsconfig가 strict다 (D-10, D-11)
+        check: {type: command, run: "test -f web/package-lock.json && python3 -c \"import json, sys; p = json.load(open('web/package.json')); d = {**p.get('dependencies', {}), **p.get('devDependencies', {})}; bad = [k for k, v in d.items() if not v[:1].isdigit()]; s = p.get('scripts', {}); ok = not bad and 'dev' in s and 'build' in s and s.get('typecheck', '').startswith('tsc --noEmit') and s.get('test', '').startswith('vitest run'); print(bad, s); sys.exit(0 if ok else 1)\" && grep -Eq '\"strict\" *: *true' web/tsconfig.json"}
+      - id: A4
+        text: 외부 폰트·CDN 주소를 쓰지 않는다 (07 1절. XML 네임스페이스 http://www.w3.org/는 주소가 아니므로 제외)
+        check: {type: command, run: "! grep -rEn 'https?://' web/index.html web/src | grep -v 'http://www.w3.org/'"}
+      - id: A5
+        text: agent/config.yaml verify에 spec 10 4절의 web 명령이 그대로 있다
+        check: {type: command, run: "python3 -c \"import sys, yaml; v = yaml.safe_load(open('agent/config.yaml'))['verify']; sys.exit(0 if {'name': 'web', 'run': 'make web-check'} in v else 1)\" && make -n web-build >/dev/null"}
+    size: M
+  - id: WEB-2
+    milestone: M4
+    type: feature
+    title: 3D 씬, 에셋 배치, 칩 이동, 장비 동작
+    why: 에셋의 기준점으로 라인을 배치하고 line_time으로 칩을 움직여야 탭 숨김·STOP 뒤에도 칩 간격과 캡처 위치가 맞는다 (spec 01 2절, 07 2·3·4·6절, D-12)
+    depends_on: [WEB-1, ASSET-5]
+    scope: [web/**, docs/spec/07-web.md, docs/spec/01-assets.md, docs/spec/DECISIONS.md]
+    acceptance:
+      - id: A1
+        text: stepChip이 d가 defectDist, inspectDist, endDist를 지날 때 각 판정을 한 번만 참으로 내고, 큰 dt로 여러 지점을 한 번에 지나도 결함 표시와 캡처가 모두 일어난다 (10 3.5절)
+        check: {type: command, run: "make web-install >/dev/null && cd web && npx vitest run tests/kinematics.test.ts"}
+      - id: A2
+        text: assets.ts가 찾는 노드 목록(REQUIRED_NODES, ASSET_PLAN 2.3절)이 blender/exports의 세 GLB에 모두 있고 roller_NN이 하나 이상이며, 합성 노드 트리에서 Layout의 inspectDist·defectDist·endDist·롤러 반지름이 기대값이다 (D-42)
+        check: {type: command, run: "make web-install >/dev/null && cd web && npx vitest run tests/assets.test.ts"}
+      - id: A3
+        text: web 타입 검사·단위 테스트·빌드가 통과한다 (C-10)
+        check: {type: command, run: "make web-check"}
+    size: M
+  - id: WEB-3
+    milestone: M4
+    type: feature
+    title: 결함 그리기, 검사 카메라 캡처, bbox, 업로드
+    why: 결함이 장비 통과 뒤 보이고 검사 지점에서 위에서 찍은 640 × 640 JPEG와 정확한 bbox가 server로 가야 제품 이미지와 Ground Truth가 생긴다 (spec 07 5·7절, D-24, D-25, D-26, D-38)
+    depends_on: [WEB-2]
+    scope: [web/**, docs/spec/07-web.md, docs/spec/DECISIONS.md]
+    acceptance:
+      - id: A1
+        text: buildShapes가 같은 입력에 같은 출력을 내고, 세 유형 × 파라미터 범위 양 끝에서 bounds가 04 4절 반폭 안이다
+        check: {type: command, run: "make web-install >/dev/null && cd web && npx vitest run tests/shapes.test.ts"}
+      - id: A2
+        text: h = 0.3, field 0.16에서 fov가 29.86° ± 0.05°이고 칩 윗면의 +X 점이 이미지 중앙 오른쪽, −Z 점이 위쪽이다. h가 0.20~0.45 밖이면 오류다
+        check: {type: command, run: "make web-install >/dev/null && cd web && npx vitest run tests/camera.test.ts"}
+      - id: A3
+        text: 알려진 카메라에서 칩 윗면 전체 AABB의 투영이 이미지 중앙에 대칭이고 폭이 640 × 0.11 / 0.16 ± 2 px, 범위 밖 점은 잘리고, 결과가 정수이며 x1 < x2, y1 < y2다
+        check: {type: command, run: "make web-install >/dev/null && cd web && npx vitest run tests/bbox.test.ts"}
+      - id: A4
+        text: web 타입 검사·단위 테스트·빌드가 통과한다 (C-10)
+        check: {type: command, run: "make web-check"}
+      - id: A5
+        text: 업로드 함수(fetch 주입)가 불량이면 POST /api/products/{id}/image?bbox=x1,y1,x2,y2, 양품이면 query 없이 Content-Type image/jpeg로 한 번만 요청하고, 201은 성공, 409는 실패 수를 늘리지 않으며, 500과 네트워크 오류는 재시도 없이 실패 수를 1 늘린다 (07 7절 6번, D-38, D-48)
+        check: {type: command, run: "make web-install >/dev/null && cd web && npx vitest run tests/upload.test.ts"}
+    size: M
+  # M5 패키징: docs/plan/09-runtime.md
+  - id: RUN-1
+    milestone: M5
+    type: feature
+    title: Docker 이미지, 로컬 compose, 시연 스크립트
+    why: docker compose up 한 번으로 Mosquitto와 이 Component가 떠서 브라우저 시연과 MQTT 제어를 할 수 있어야 한다 (C-01, D-33, D-34, spec 09 5~7절)
+    depends_on: [SRV-6, SRV-7, WEB-3, ASSET-5]
+    scope: [Dockerfile, .dockerignore, compose.yaml, docker/**, .env.example, scripts/conveyor.sh, scripts/mqtt_watch.sh, docs/COMPONENT.md, docs/spec/09-runtime.md, docs/spec/DECISIONS.md]
+    acceptance:
+      - id: A1
+        text: 저장소 루트 Dockerfile로 이미지가 빌드된다
+        check: {type: command, run: "docker build --build-arg GIT_COMMIT=$(git rev-parse HEAD) -t factory-simulator:local ."}
+      - id: A2
+        text: compose up -d --build가 끝난 시각부터 30초 안에 /healthz가 200이다 (C-01 사전 확인, 포트·프로젝트는 개발 compose와 겹치지 않게. 기본 포트는 A7)
+        check:
+          type: command
+          run: |
+            export COMPOSE_PROJECT_NAME=fsim-run1 FSIM_HTTP_PORT=18001 FSIM_MQTT_PORT=11884 GIT_COMMIT=$(git rev-parse HEAD)
+            docker compose up -d --build || { docker compose down -v; exit 1; }
+            start=$(date +%s); ok=1
+            while [ $(( $(date +%s) - start )) -le 30 ]; do
+              if curl -fsS --max-time 1 http://127.0.0.1:18001/healthz >/dev/null 2>&1; then ok=0; echo "healthz ok after $(( $(date +%s) - start ))s"; break; fi
+              sleep 0.5
+            done
+            [ "$ok" -eq 0 ] || docker compose logs --tail 100
+            docker compose down -v
+            exit "$ok"
+      - id: A3
+        text: MQTT 연결(retained Line Status online true)을 확인한 뒤 scripts/conveyor.sh STOP과 START가 MQTT로 적용되어, 제한 시간(각 약 10초) 안에 retained Line Status가 각각 STOPPED·RUNNING, last_command.result APPLIED, source mqtt가 된다
+        check:
+          type: command
+          run: |
+            export COMPOSE_PROJECT_NAME=fsim-run1 FSIM_HTTP_PORT=18001 FSIM_MQTT_PORT=11884 GIT_COMMIT=$(git rev-parse HEAD)
+            docker compose up -d --build || { docker compose down -v; exit 1; }
+            for i in $(seq 60); do curl -fsS --max-time 1 http://127.0.0.1:18001/healthz >/dev/null 2>&1 && break; sleep 0.5; done
+            status() { docker compose exec -T mosquitto mosquitto_sub -t factory/line/status -C 1 -W 2 2>/dev/null; }
+            check() { python3 -c "import json, sys; d = json.loads(sys.stdin.read() or '{}'); c = d.get('last_command') or {}; print(d.get('conveyor'), c); sys.exit(0 if d.get('online') is True and (sys.argv[1] == 'online' or d.get('conveyor') == sys.argv[1] and c.get('command') == sys.argv[2] and c.get('result') == 'APPLIED' and c.get('source') == 'mqtt') else 1)" "$1" "$2"; }
+            wait_status() { for i in $(seq 20); do status | check "$1" "$2" && return 0; sleep 0.5; done; return 1; }
+            ok=1
+            wait_status online - && scripts/conveyor.sh STOP plan-check && wait_status STOPPED STOP && scripts/conveyor.sh START && wait_status RUNNING START && ok=0
+            [ "$ok" -eq 0 ] || docker compose logs --tail 100
+            docker compose down -v
+            exit "$ok"
+      - id: A4
+        text: 이미지로 dataset-pdm을 실행하면 manifest의 generator.commit이 빌드한 commit이다 (08 4절)
+        check: {type: command, run: "tmp=$(mktemp -d) && docker build -q --build-arg GIT_COMMIT=$(git rev-parse HEAD) -t factory-simulator:local . >/dev/null && docker run --rm -v \"$tmp:/out\" factory-simulator:local dataset-pdm --out /out/v1 --levels 0 --seconds-per-level 1 && grep -q \"$(git rev-parse HEAD)\" \"$tmp/v1/manifest.json\""}
+      - id: A5
+        text: 시연 스크립트가 실행 권한과 올바른 문법을 갖고, .dockerignore와 .env.example에 spec 09 3·5절 항목이 있다
+        check: {type: command, run: "test -x scripts/conveyor.sh && test -x scripts/mqtt_watch.sh && bash -n scripts/conveyor.sh && bash -n scripts/mqtt_watch.sh && for p in '**/.venv' '**/node_modules' 'web/dist' 'data' 'pdm-data' '.git' 'blender/renders' 'blender/sources'; do grep -qxF \"$p\" .dockerignore || { echo \"missing $p\"; exit 1; }; done && for v in HTTP_HOST HTTP_PORT MQTT_URL IMAGE_ROOT WEB_DIST MODELS_DIR LOG_LEVEL FSIM_SEED; do grep -q \"$v\" .env.example || { echo \"missing $v\"; exit 1; }; done"}
+      - id: A6
+        text: docs/COMPONENT.md 실행·검증 환경 절이 실제 실행 방법(compose, 스크립트, 로컬 실행)으로 바뀌었다
+        check: {type: command, run: "! grep -qF 'server·web·Docker 구성은 아직 없다' docs/COMPONENT.md && grep -qF 'docker compose up -d --build' docs/COMPONENT.md && grep -qF 'scripts/conveyor.sh' docs/COMPONENT.md"}
+      - id: A7
+        text: 환경 변수와 .env 없이 해석한 compose 구성이 프로젝트 factory-simulator, 127.0.0.1:8000(화면·HTTP)과 127.0.0.1:1883(Mosquitto)을 연다 (C-01의 기본 명령·주소, spec 09 6절)
+        check: {type: command, run: "env -u FSIM_HTTP_PORT -u FSIM_MQTT_PORT -u COMPOSE_PROJECT_NAME docker compose --env-file /dev/null config --format json | python3 -c \"import json, sys; d = json.load(sys.stdin); p = {k: [(x.get('host_ip'), str(x.get('published')), x.get('target')) for x in v.get('ports', [])] for k, v in d['services'].items()}; print(d['name'], p); ok = d['name'] == 'factory-simulator' and ('127.0.0.1', '8000', 8000) in p.get('factory-simulator', []) and ('127.0.0.1', '1883', 1883) in p.get('mosquitto', []); sys.exit(0 if ok else 1)\""}
+    size: M
+  - id: RUN-2
+    milestone: M5
+    type: feature
+    title: 가짜 렌더러와 compose smoke 테스트
+    why: 브라우저 없이 compose 전체(기동, 센서, 제품 저장·발행, STOP/START)를 자동으로 확인해 이후 모든 task가 회귀를 잡게 한다 (C-01, C-02, C-04, spec 10 3.6절, D-40)
+    depends_on: [RUN-1]
+    scope: [scripts/**, Makefile, agent/config.yaml, docs/spec/09-runtime.md, docs/spec/DECISIONS.md]
+    acceptance:
+      - id: A1
+        text: make smoke가 통과한다. compose 기동 뒤 30초 안 healthz, 3초간 센서 30 ± 3개와 retained Line Status, Fault Level 10에서 가짜 렌더러 3건의 Product Created·이미지 파일·Ground Truth 세 줄, STOP 2초 안 STOPPED·APPLIED, START RUNNING, 끝나면 down -v (C-01, C-02, C-04)
+        check: {type: command, run: "make smoke"}
+      - id: A2
+        text: scripts/fixtures/gray_640.jpg가 640 × 640 JPEG다
+        check: {type: command, run: "sips -g pixelWidth -g pixelHeight -g format scripts/fixtures/gray_640.jpg > \"${TMPDIR:-/tmp}/gray.txt\" && grep -q 'pixelWidth: 640' \"${TMPDIR:-/tmp}/gray.txt\" && grep -q 'pixelHeight: 640' \"${TMPDIR:-/tmp}/gray.txt\" && grep -q 'format: jpeg' \"${TMPDIR:-/tmp}/gray.txt\""}
+      - id: A3
+        text: 로컬 serve에 가짜 렌더러를 붙이면 --count 2로 종료 코드 0, stdout JSON의 product_ids가 두 개(D-40), 각 이미지 파일과 Ground Truth 두 줄이 있다
+        check:
+          type: command
+          run: |
+            make venv >/dev/null || exit 1
+            root=$(mktemp -d)
+            HTTP_PORT=18081 IMAGE_ROOT="$root" MQTT_URL=mqtt://127.0.0.1:1 server/.venv/bin/python -m factory_simulator serve >"$root/serve.log" 2>&1 &
+            pid=$!
+            for i in $(seq 40); do curl -fsS http://127.0.0.1:18081/healthz >/dev/null 2>&1 && break; sleep 0.25; done
+            server/.venv/bin/python scripts/fake_renderer.py --url http://127.0.0.1:18081 --count 2 --timeout 30 > "$root/out.json"; rc=$?
+            kill "$pid"; wait "$pid"
+            [ "$rc" -eq 0 ] || { cat "$root/serve.log"; exit 1; }
+            python3 -c "import json, os, sys; r = sys.argv[1]; ids = json.load(open(os.path.join(r, 'out.json')))['product_ids']; lines = open(os.path.join(r, 'ground_truth', 'products.jsonl')).read().splitlines(); ok = len(ids) == 2 and all(os.path.isfile(os.path.join(r, 'products', i + '.jpg')) for i in ids) and len(lines) == 2; print(ids, len(lines)); sys.exit(0 if ok else 1)" "$root"
+      - id: A4
+        text: 제한 시간 안에 --count를 채우지 못하면 가짜 렌더러가 종료 코드 1로 끝난다
+        check:
+          type: command
+          run: |
+            make venv >/dev/null || exit 1
+            root=$(mktemp -d)
+            HTTP_PORT=18082 IMAGE_ROOT="$root" MQTT_URL=mqtt://127.0.0.1:1 server/.venv/bin/python -m factory_simulator serve >"$root/serve.log" 2>&1 &
+            pid=$!
+            for i in $(seq 40); do curl -fsS http://127.0.0.1:18082/healthz >/dev/null 2>&1 && break; sleep 0.25; done
+            server/.venv/bin/python scripts/fake_renderer.py --url http://127.0.0.1:18082 --count 1000 --timeout 3 >/dev/null; rc=$?
+            kill "$pid"; wait "$pid"
+            test "$rc" -eq 1
+      - id: A5
+        text: agent/config.yaml verify에 spec 10 4절의 smoke 명령이 그대로 있다
+        check: {type: command, run: "python3 -c \"import sys, yaml; v = yaml.safe_load(open('agent/config.yaml'))['verify']; sys.exit(0 if {'name': 'smoke', 'run': 'make smoke'} in v else 1)\""}
+    size: M
+  # M6 사람 확인: docs/plan/10-verification.md 3·4절. owner: human이라 agent.py가 시작하지 않는다
+  - id: HUM-1
+    milestone: M6
+    type: chore
+    title: 맥북 브라우저 확인 (M-01~M-14)
+    why: 렌더링·결함 모양·bbox·탭 숨김·성능은 자동 검사로 확인할 수 없다. 에셋 외형 리뷰도 여기로 옮겼다 (C-11, D-03, spec HUMAN.md H-3)
+    depends_on: [RUN-2]
+    scope: [docs/reviews/HUM-1.md]
+    owner: human
+    acceptance:
+      - id: M01
+        text: 에셋 외형 (기존 ASSET-2~4 A4, ASSET-5 A2)
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-01. 결과는 docs/reviews/HUM-1.md"}
+      - id: M02
+        text: 첫 화면
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-02. 결과는 docs/reviews/HUM-1.md"}
+      - id: M03
+        text: 배치와 움직임
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-03. 결과는 docs/reviews/HUM-1.md"}
+      - id: M04
+        text: 칩 흐름
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-04. 결과는 docs/reviews/HUM-1.md"}
+      - id: M05
+        text: Fault Level
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-05. 결과는 docs/reviews/HUM-1.md"}
+      - id: M06
+        text: 결함
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-06. 결과는 docs/reviews/HUM-1.md"}
+      - id: M07
+        text: 제품 이미지
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-07. 결과는 docs/reviews/HUM-1.md"}
+      - id: M08
+        text: bbox
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-08. 결과는 docs/reviews/HUM-1.md"}
+      - id: M09
+        text: STOP/START
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-09. 결과는 docs/reviews/HUM-1.md"}
+      - id: M10
+        text: 탭 숨김
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-10. 결과는 docs/reviews/HUM-1.md"}
+      - id: M11
+        text: 창 가림
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-11. 결과는 docs/reviews/HUM-1.md"}
+      - id: M12
+        text: 재연결과 교체
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-12. 결과는 docs/reviews/HUM-1.md"}
+      - id: M13
+        text: Safari
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-13. 결과는 docs/reviews/HUM-1.md"}
+      - id: M14
+        text: 성능
+        check: {type: manual, how: "docs/spec/10-verification.md 5절 M-14. 결과는 docs/reviews/HUM-1.md"}
+    size: M
+  - id: HUM-2
+    milestone: M6
+    type: chore
+    title: 5분 시연 리허설
+    why: 실제 시연 전에 순서·시간 문제를 찾는다 (C-12, spec HUMAN.md H-4)
+    depends_on: [HUM-1]
+    scope: [docs/reviews/HUM-2.md]
+    owner: human
+    acceptance:
+      - id: T1
+        text: 시나리오를 5분 안에 끝까지 진행했다
+        check: {type: manual, how: "docs/spec/00-overview.md 3절 시나리오, 판정은 docs/spec/10-verification.md 5절 HUM-2. 결과는 docs/reviews/HUM-2.md"}
+      - id: T2
+        text: 각 단계의 '보여 줄 것'이 모두 보였다
+        check: {type: manual, how: "docs/spec/00-overview.md 3절 표의 단계별 '보여 줄 것'. 결과는 docs/reviews/HUM-2.md"}
+      - id: T3
+        text: 끝난 뒤 Line Status products.expired가 0이다
+        check: {type: manual, how: "scripts/mqtt_watch.sh의 마지막 factory/line/status에서 products.expired 확인. 결과는 docs/reviews/HUM-2.md"}
+    size: S

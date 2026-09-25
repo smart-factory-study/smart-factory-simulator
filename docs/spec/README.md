@@ -16,6 +16,7 @@
 |---|---|
 | 무엇을 만드나, 언제 끝나나, 시연 순서 | `00-overview.md` |
 | PLAN에 milestone·task 추가 | `00-overview.md` 6절, `10-verification.md` 4·6절, `DECISIONS.md` 1절 |
+| task 실행 순서, task별 acceptance·scope, 실행 절차 | `docs/plan/README.md`(영역 NN은 `docs/plan/NN-*.md`) |
 | 3D 에셋(`blender/`) | `01-assets.md`, 그다음 `blender/README.md`, `blender/docs/ASSET_PLAN.md` |
 | server 골격, 상태, 설정, 시계 | `02-server-core.md` |
 | 진동·온도 생성 | `03-vibration.md` |
@@ -45,7 +46,7 @@
 | `08-dataset-pdm.md` | dataset-pdm CLI, 생성, 결정성 |
 | `09-runtime.md` | 설정 파일 구조, 환경 변수, Dockerfile, compose, 포트, 스크립트 |
 | `10-verification.md` | 테스트 전략, verify 명령, 수동 확인 목록 |
-| `DECISIONS.md` | 결정 기록 D-01~D-38 |
+| `DECISIONS.md` | 결정 기록 D-01~D-48 (D-39~ 계획) |
 | `AGREEMENTS.md` | 교차 Component 약속 A-01~A-17 |
 | `HUMAN.md` | 사람이 할 일 H-1~H-4 |
 

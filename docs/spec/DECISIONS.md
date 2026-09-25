@@ -251,3 +251,75 @@
 - 이유: 같은 호스트의 요청이라 일시적 실패는 사실상 server 재기동뿐이고, 그때는 `in_flight`가 비어 재시도가 409가 된다. 4xx 검증 실패와 `storage_error`는 다시 보내도 같다. Shared 12절도 재시도를 두지 않는다. 대기열을 버리지 않으면 재기동 뒤 다시 발급된 같은 `product_id`(A-09)에 이전 칩 이미지가 올라갈 수 있다.
 - 영향: `07-web.md` 3·7절, `04-products.md` 7절
 
+## 8. 계획
+
+2026-09-25 계획 작업(`docs/plan/`)에서 정한 것이다. 책임자가 위임한 범위(D-02 계획 승인, D-05)에서 Agent가 정했다.
+
+### D-39 server task 분해와 설정 절 추가 시점
+- 문맥: `00-overview.md` 6절 후보는 SRV-3(상태와 API)과 SRV-4(제품: 스케줄러, 불량 추첨, ID)를 나눴다. 그런데 SRV-3의 테스트(`10-verification.md` 3.1절 "활성 300초에 투입 150건", 3.3절 WebSocket "visibility 직후 첫 `product.spawn`")에는 투입·불량 추첨·`product_id` 발급이 필요하다. SRV-3에 WebSocket·HTTP까지 넣으면 한 세션(size M)을 넘는다.
+- 선택지: (a) 후보 그대로 두고 SRV-3에 임시 투입 코드 (b) 상태·라인 시계·투입·추첨·ID를 SRV-3으로 당기고, WebSocket·HTTP를 SRV-4로, 저장·Ground Truth를 SRV-5로, MQTT를 SRV-6으로, dataset-pdm을 SRV-7로 (c) server를 큰 task 두세 개로
+- 결정: (b). SRV-1 골격 → SRV-2 진동 → SRV-3 상태·라인 시계·투입 → SRV-4 WebSocket·HTTP → SRV-5 제품 저장 → SRV-6 MQTT → SRV-7 dataset-pdm. milestone은 SRV-1~4가 M2, SRV-5~7이 M3. 설정 절은 처음 쓰는 task가 `config/default.yaml`과 모델에 추가한다(SRV-1 `seed`·`http`·`mqtt.url`·`paths`·`logging`, SRV-2 `motor`·`bearing`·`vibration`·`temperature`, SRV-3 `line`·`defects`·`chip`, SRV-4 `render`·`capture`, SRV-6 `mqtt` 나머지, SRV-7 `dataset_pdm`). `payloads.sensor`는 SRV-2, `payloads.product`는 SRV-5가 만든다.
+- 이유: 각 task가 자기 테스트를 임시 코드 없이 통과할 수 있고, 테스트 순서가 모듈 의존 방향(`02-server-core.md` 2절)과 같다. server task는 모두 `server/**`를 쓰므로 어차피 순서대로 진행한다.
+- 영향: `docs/plan/02-server-core.md` 1절, `00-overview.md` 6절의 task 이름은 후보로 남긴다
+
+### D-40 패키징 task 분해와 가짜 렌더러 출력
+- 문맥: 후보 RUN-1은 Dockerfile·compose·스크립트·가짜 렌더러·fixture·smoke·verify·COMPONENT.md를 한 task에 넣어 step이 8개에 닿는다. `fake_renderer.py`의 결과 JSON 형식은 "`product_id` 목록"으로만 적혀 있다.
+- 선택지: (a) 한 task (b) RUN-1 컨테이너·compose·시연 스크립트·COMPONENT.md, RUN-2 가짜 렌더러·fixture·smoke·verify `smoke`
+- 결정: (b). verify `smoke`는 RUN-2가 넣는다(`10-verification.md` 4절의 "RUN-1"은 이 분해 전 이름이다). 가짜 렌더러의 stdout은 `{"product_ids": ["P-…", …]}` 한 줄이다.
+- 이유: 이미지 빌드 문제와 E2E 문제를 따로 고칠 수 있다. 결과 형식을 정해야 acceptance가 파싱할 수 있다.
+- 영향: `docs/plan/09-runtime.md`
+
+### D-41 task가 고칠 수 있는 spec 파일
+- 문맥: 구현 중 spec의 작은 오류가 나올 수 있다. 모든 spec 수정을 별도 task로 하면 task가 자주 멈춘다. 반대로 검증 기준까지 고칠 수 있으면 acceptance를 약하게 만들 수 있다.
+- 선택지: (a) spec 수정 금지(멈추고 별도 task) (b) 자기 영역 spec 파일과 `DECISIONS.md`만 scope에 넣음 (c) `docs/spec/**` 전부
+- 결정: (b). 각 task의 scope에 자기 영역 spec 파일(계획 파일의 scope 참고)과 `DECISIONS.md`를 넣는다. `10-verification.md`, `AGREEMENTS.md`, `00-overview.md`, `README.md`, `HUMAN.md`는 어느 구현 task의 scope에도 넣지 않는다. `06-internal-api.md`는 SRV-4·SRV-5만 고치고, WEB-1이 merge된 뒤에는 `server/**`와 `web/**`를 함께 가진 task만 고친다. 고친 내용과 이유는 PR 본문에 적고, 결정이면 새 ID로 남긴다.
+- 이유: 구현이 가장 잘 아는 곳의 사실 오류는 바로 고치되, 검증 기준·교차 Component 약속·완료 정의는 조율 agent의 계획 변경으로만 바뀐다.
+- 영향: 모든 task의 scope
+
+### D-42 acceptance를 이름 붙인 테스트에 묶는다
+- 문맥: "테스트 파일이 통과한다"만으로는 spec 10의 특정 성질(예: C-03 150건)이 실제로 검사되는지 보이지 않는다.
+- 선택지: (a) 파일 단위 명령만 (b) 완료 정의·핵심 성질마다 pytest node id(`server/tests/<파일>::<이름>`)나 vitest 파일을 acceptance에 적음
+- 결정: (b). node id가 없으면 pytest가 실패하므로 테스트가 존재해야 통과한다. 이름은 `docs/plan/` 각 task 블록에 있다. 이름 변경은 acceptance 변경이다. 추가로 WEB-2는 web이 찾는 노드 목록(`REQUIRED_NODES`)이 `blender/exports`의 실제 GLB에 있는지 vitest로 확인한다(spec 10 3.5절에 없는 검사를 더한 것).
+- 이유: acceptance가 관찰할 수 있는 결과를 가리킨다(`20-plan.md`). 에셋 노드 이름 약속(`ASSET_PLAN.md` 2.3절)이 web과 어긋나면 브라우저 없이 드러난다.
+- 영향: `docs/plan/` 모든 server·web task
+
+### D-43 에셋 재현성 검사와 치수 상수 이름
+- 문맥: 기존 ASSET task의 A3는 `cmp`(바이트 동일)다. D-32는 sha256이 안 맞으면 정규화 비교를 승인 없이 쓰게 했는데, `cmp`로 적힌 승인된 acceptance는 agent가 바꿀 수 없다(`20-plan.md`). ASSET-2 A5를 command로 바꾸려면 `contract.py`의 상수 이름이 정해져 있어야 한다.
+- 선택지: (a) `cmp` 유지, 실패하면 계획 변경 (b) `check_glb.py --same A B`: sha256 동일이면 통과, 아니면 D-32 정규화 비교, 통과 기준을 출력. 느슨한 구현을 막기 위해 ASSET-1에 음성 검사(정점 1 mm 이동, 재질 값 변경이면 실패)를 둠
+- 결정: (b). `contract.py` 치수 상수 이름은 `BELT_WIDTH`, `BELT_TOP_HEIGHT`, `BELT_LENGTH`, `POLISHER_OFFSET`, `INSPECT_OFFSET`(벨트 시작 기준), `CHIP_SIZE`(길이, 폭, 두께), 단위 m.
+- 이유: D-32의 판정을 처음부터 acceptance에 넣어 도중에 멈추지 않는다. 음성 검사가 "노드 목록만 비교" 같은 약한 기준을 막는다.
+- 영향: `docs/plan/01-assets.md`, `blender/docs/ASSET_PLAN.md` 3.5절(ASSET-1이 고침)
+
+### D-44 `capture_origin` 높이 범위의 기준면
+- 문맥: `01-assets.md` 3절은 "벨트 윗면보다 0.20~0.45 m 위"라고 하고, `07-web.md` 7절은 `h = captureOrigin.y − (beltTopY + 칩 두께)`가 0.20~0.45 m 밖이면 시작 오류라고 한다. 벨트 윗면 위 0.20~0.212 m이면 에셋 검사는 통과하고 web은 시작하지 못한다.
+- 선택지: (a) 에셋 검사를 web과 같은 식(칩 윗면 기준)으로 (b) web 검사를 벨트 윗면 기준으로
+- 결정: (a). `check_glb.py --assembly`는 `capture_height_above_chip_m = capture_origin.y − (벨트 윗면 + CHIP_SIZE 두께)`를 내고 0.20~0.45 m를 검사한다. ASSET-4가 `01-assets.md` 3절 문장을 고친다. 목표 높이는 칩 윗면 위 약 0.30 m(`10-verification.md` 3.5절 fov 기준값).
+- 이유: 두 검사가 같은 값을 보면 에셋이 통과했는데 화면이 뜨지 않는 경우가 없다. 화각 계산은 web 식이 맞다.
+- 영향: `docs/plan/01-assets.md` ASSET-4, `01-assets.md` 3절
+
+### D-45 사람 task의 표현과 완료 기록
+- 문맥: `00-overview.md` 6절은 사람 task의 scope를 "없음"으로 적었지만 검사 스크립트는 승인된 task에 scope와 acceptance를 요구한다. `10-verification.md` 5절은 결과를 "task 결과에 남긴다"고 하지만 `agent/tasks/<id>.yaml`에는 메모 필드가 없다. 사람 task는 `agent.py`가 시작·검증하지 않는다.
+- 선택지: (a) acceptance 하나(M-01~M-14 묶음) (b) 항목마다 manual acceptance, 결과 문서는 `docs/reviews/HUM-<n>.md`
+- 결정: (b). HUM-1은 `M01`~`M14`, HUM-2는 `T1`~`T3`(5분 안, 보여 줄 것, `expired` 0). `type: chore`, `owner: human`, scope `[docs/reviews/HUM-<n>.md]`. 책임자가 결과 문서를 쓰거나 채팅으로 알리면 조율 agent가 그대로 옮기고 `agent/tasks/HUM-<n>.yaml`을 쓴다(모두 통과면 `done`, 아니면 `verifying`에 실패 항목 `pending`). `10-verification.md` 6절의 "acceptance는 `{type: manual, how: "…M-01~M-14"}`"는 이 형식으로 대신한다.
+- 이유: 실패 항목만 다시 확인하는 규칙(`10-verification.md` 6절)을 도구 상태로 추적할 수 있다. 사람의 확인 없이 `pass`를 쓰지 않는다.
+- 영향: `docs/plan/10-verification.md` 3·4절
+
+### D-46 실행 순서와 병렬
+- 문맥: task마다 subagent가 한 브랜치·한 PR로 실행하고 조율 agent가 merge한다(D-01). 순서대로만 하면 에셋과 server처럼 독립인 줄기도 기다린다. 공통 verify는 모든 task에서 돌므로 병렬로 끝난 두 PR은 서로의 verify를 거치지 않았다.
+- 선택지: (a) 항상 순서대로 (b) scope가 겹치지 않는 task만 병렬, 나중 PR은 main을 merge하고 verify 전체를 다시 돌림 (c) 자유 병렬
+- 결정: 기본 (a), 필요하면 (b). 병렬 조합과 merge 절차는 `docs/plan/README.md` 4절. `depends_on`은 실제 선행만 적어, 한 줄기가 막혀도 `agent.py next`가 다른 줄기를 고를 수 있게 한다. smoke가 들어간 뒤(RUN-2)는 병렬 금지.
+- 이유: 기본을 단순하게 두고, 속도가 필요할 때 겹침 없는 조합만 허용한다. rebase 대신 merge를 써서 evidence commit이 이력에 남는다.
+- 영향: `docs/plan/README.md` 4·6절, `00-overview.md` 2절
+
+### D-47 저장소 루트에서 `python -m factory_simulator`
+- 문맥: spec은 저장소 루트에서 `server/.venv/bin/python -m factory_simulator serve`(09 4절), `dataset-pdm`(08 4절)을 실행한다. 그러나 `make venv`는 `requirements-dev.txt`만 설치하므로 `server/`가 import 경로에 없다(Docker는 `PYTHONPATH=/app/server`).
+- 선택지: (a) `make venv`가 venv site-packages에 `server/` 절대 경로를 담은 `.pth` 파일을 쓴다 (b) `pip install -e server`(빌드 백엔드와 네트워크 필요) (c) 명령마다 `PYTHONPATH=server`
+- 결정: (a). stamp(`server/.venv/.installed`)를 만들기 전에 쓴다. pytest는 `server/pyproject.toml`의 `pythonpath`를 그대로 쓴다.
+- 이유: 추가 의존이 없고 spec의 명령이 그대로 동작한다. (c)는 문서의 모든 명령을 바꿔야 한다.
+- 영향: SRV-1(`Makefile`), `09-runtime.md` 4절(SRV-1이 한 줄 보충)
+
+### D-48 계획 리뷰(Codex 1) 반영: 검증 보강과 merge 방식
+- 문맥: `docs/reviews/plan-codex-1.md`. C-02의 "Line Status 1초마다"와 "초당 10개"를 3초 합계만으로는 확인하지 못한다. WEB-3의 업로드 요청은 자동 검사가 없다. spec 10 4절의 verify 추가 task 이름이 D-39·D-40 분해 전 이름이다. 에셋 `_lib`를 import하면 `blender/` 아래 `__pycache__`가 생기는데 무시 규칙이 없어 `agent.py verify`·`finish`가 거부한다. merge 방식이 정해지지 않아 squash면 evidence commit이 main 이력에서 사라진다.
+- 결정: (1) SRV-6에 `test_status_published_every_second`(4초 동안 1초 ± 0.3초 간격 3개 이상)를 추가하고 `test_sensor_rate_and_size`에 `seq` 연속·`timestamp` 100 ms 간격을 넣는다. (2) WEB-3에 `web/tests/upload.test.ts`(fetch 주입 업로드 함수)를 추가한다. (3) spec 10 4절의 `server-docker`는 SRV-6, `smoke`는 RUN-2가 넣는다. spec 10 3.8절의 캡처 높이 기준은 D-44(칩 윗면). (4) ASSET-1이 `blender/.gitignore`에 `__pycache__/`를 넣고 A5로 확인한다. (5) 조율 agent는 PR을 merge commit으로 merge한다(squash·rebase 금지). (6) RUN-1에 기본 compose 포트(8000·1883) 검사 A7을 둔다.
+- 이유: 완료 정의의 문장과 acceptance가 같은 성질을 가리켜야 한다. 도구가 거부하는 조건은 계획 단계에서 없앤다.
+- 영향: `10-verification.md` 3.4·3.5·3.8·4절, `docs/plan/01-assets.md`·`05-mqtt.md`·`07-web.md`·`09-runtime.md`·`README.md` 6절

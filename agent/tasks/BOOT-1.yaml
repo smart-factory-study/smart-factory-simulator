@@ -1,6 +1,7 @@
-status: verifying
+status: done
 commit: f5cc39673616edf1bd37f78d2155f1b67940c5ed
+finished_at: '2026-09-25T13:23:20Z'
 checks:
   A1: pass
   A2: pass
-  A3: pending
+  A3: pass
