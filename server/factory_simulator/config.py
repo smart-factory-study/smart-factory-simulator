@@ -17,6 +17,8 @@ from urllib.parse import urlsplit
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, field_validator, model_validator
 
+from factory_simulator.products.draw import MAX_HALF_EXTENT_M
+
 # server/factory_simulator/config.py 에서 두 단계 위가 저장소 루트다.
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG_PATH = REPO_ROOT / "config" / "default.yaml"
@@ -229,6 +231,14 @@ def cross_check_errors(config: Config) -> list[str]:
     weights = defects.type_weights
     if weights.scratch + weights.dent + weights.contamination <= 0:
         errors.append("defects.type_weights: 합이 0보다 커야 한다")
+    # 04-products.md 4절: 가장 큰 결함도 margin 안쪽 윗면에 들어가야 중심을 뽑을 수 있다.
+    length, width = config.chip.size_m[0], config.chip.size_m[1]
+    for axis, size, extent in (("길이", length, MAX_HALF_EXTENT_M[0]), ("폭", width, MAX_HALF_EXTENT_M[1])):
+        if size / 2 - defects.margin_m - extent < 0:
+            errors.append(
+                f"chip.size_m: {axis} {size}가 가장 큰 결함(반폭 {extent})과 defects.margin_m({defects.margin_m})을"
+                " 담기에 작다"
+            )
     return errors
 
 

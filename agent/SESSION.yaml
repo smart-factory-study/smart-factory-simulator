@@ -12,7 +12,8 @@ steps:
   done: true
 - do: 'products/draw.py: p(s), 추첨 순서, 유형별 파라미터·반폭 + test_products_draw.py'
   check: A4, A5
-  done: false
+  done: true
+  note: 칩 크기가 가장 큰 결함을 담는지 설정 교차 검증(chip.size_m) 추가
 - do: 'products/ids.py: product_id 형식, tmp 삭제, 기동 시 순번 탐색 + test_products_ids.py'
   check: A6
   done: false
@@ -28,4 +29,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 3: products/draw.py 추첨과 test_products_draw.py'
+next_action: 'step 4: products/ids.py와 test_products_ids.py'
