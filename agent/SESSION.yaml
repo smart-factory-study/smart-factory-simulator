@@ -1,12 +1,12 @@
 task: SRV-2
-phase: plan
+phase: execute
 base_commit: 322f560236a0dd983a7962d8eddb9ac7a20393e6
 started_at: '2026-09-25T13:38:29Z'
 steps:
 - do: 설정 motor·bearing·vibration·temperature 절을 config/default.yaml과 pydantic 모델에
     추가하고 교차 검증(fs ≥ 2.5·f_res, chunk_s×fs 정수, d < D)을 키 경로와 함께 오류로 낸다
   check: A7 (test_config.py::test_vibration_constraints)
-  done: false
+  done: true
 - do: 'vibration/model.py: severity(f), 회전각 기준점, 고조파·Unbalance, 외륜·내륜 임펄스(흔들림 u_k,
     꼬리 기억), 노이즈 스트림, skip_to'
   check: A1 일부, A3 (test_chunk_invariance, test_severity_table, 결정성, rpm 0)
@@ -29,4 +29,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 1: 설정 절 추가와 교차 검증'
+next_action: 'step 2: vibration/model.py VibrationModel'

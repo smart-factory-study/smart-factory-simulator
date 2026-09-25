@@ -11,11 +11,11 @@ import json
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, field_validator, model_validator
 
 # server/factory_simulator/config.py 에서 두 단계 위가 저장소 루트다.
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -82,12 +82,74 @@ class LoggingConfig(_Model):
     level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 
+# 03-vibration.md 3·4절
+NonNegative = Annotated[float, Field(ge=0)]
+Triple = Annotated[list[float], Field(min_length=3, max_length=3)]
+
+
+class MotorConfig(_Model):
+    sensor_id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")  # AGREEMENTS A-10
+    rpm: float = Field(gt=0)
+
+
+class BearingConfig(_Model):
+    balls: int = Field(ge=1)
+    ball_diameter_mm: float = Field(gt=0)
+    pitch_diameter_mm: float = Field(gt=0)
+    contact_angle_deg: float = Field(ge=0, lt=90)
+
+
+class AxisValues(_Model):
+    x: float
+    y: float
+    z: float
+
+
+class VibrationConfig(_Model):
+    sample_rate_hz: int = Field(gt=0)
+    chunk_s: float = Field(gt=0)
+    severity_exponent: float = Field(gt=0)
+    harmonics_g: Annotated[list[NonNegative], Field(min_length=3, max_length=3)]
+    harmonic_growth: Annotated[list[NonNegative], Field(min_length=3, max_length=3)]
+    harmonic_phases_rad: Triple
+    unbalance_max_g: NonNegative
+    impulse_max_g: NonNegative
+    impulse_outer_weight: NonNegative
+    impulse_inner_weight: NonNegative
+    impulse_jitter: float = Field(ge=0, lt=0.5)  # 통과 주기 대비. 0.5 미만이라 임펄스 순서가 바뀌지 않는다
+    resonance_hz: float = Field(gt=0)
+    resonance_decay_s: float = Field(gt=0)
+    noise_g: NonNegative
+    axis_gain_rot: AxisValues
+    axis_gain_imp: AxisValues
+    axis_phase_rad: AxisValues
+    round_decimals: int = Field(ge=0, le=10)
+    max_gap_s: float = Field(gt=0)
+
+    @property
+    def chunk_samples(self) -> int:
+        """chunk 하나의 샘플 수 `N = fs × chunk_s`(설정 검증이 정수임을 보장한다)."""
+        return round(self.sample_rate_hz * self.chunk_s)
+
+
+class TemperatureConfig(_Model):
+    ambient_c: float
+    run_rise_c: NonNegative
+    fault_rise_c: NonNegative
+    tau_s: float = Field(gt=0)
+    noise_c: NonNegative
+
+
 class Config(_Model):
     seed: int = Field(ge=0, le=2**64 - 1)
     http: HttpConfig
     mqtt: MqttConfig
     paths: PathsConfig
     logging: LoggingConfig
+    motor: MotorConfig
+    bearing: BearingConfig
+    vibration: VibrationConfig
+    temperature: TemperatureConfig
 
     _sha256: str = PrivateAttr(default="")
 
@@ -95,6 +157,38 @@ class Config(_Model):
     def config_sha256(self) -> str:
         """병합·검증된 설정(상대 경로 해석 전)의 키 정렬 JSON sha256."""
         return self._sha256
+
+    @model_validator(mode="after")
+    def _cross_check(self) -> Config:
+        # 03-vibration.md 3절 끝: 여러 키에 걸친 검증. 필드 검증과 같은 "키 경로: 메시지" 줄로 낸다.
+        # ValueError가 아니라 ConfigError라서 pydantic이 감싸지 않고 그대로 올라간다.
+        errors = cross_check_errors(self)
+        if errors:
+            raise ConfigError("\n".join(errors))
+        return self
+
+
+def cross_check_errors(config: Config) -> list[str]:
+    """필드 하나로는 검사할 수 없는 제약. 위반마다 `키 경로: 메시지` 한 줄."""
+    errors: list[str] = []
+    vib, bearing = config.vibration, config.bearing
+    if vib.sample_rate_hz < 2.5 * vib.resonance_hz:
+        errors.append(
+            f"vibration.sample_rate_hz: {vib.sample_rate_hz}는 2.5 × vibration.resonance_hz"
+            f"({vib.resonance_hz}) = {2.5 * vib.resonance_hz} 이상이어야 한다"
+        )
+    samples = vib.sample_rate_hz * vib.chunk_s
+    if abs(samples - round(samples)) > 1e-9 or round(samples) < 1:
+        errors.append(
+            f"vibration.chunk_s: {vib.chunk_s} × vibration.sample_rate_hz({vib.sample_rate_hz}) = {samples}가"
+            " 1 이상의 정수가 아니다"
+        )
+    if bearing.ball_diameter_mm >= bearing.pitch_diameter_mm:
+        errors.append(
+            f"bearing.ball_diameter_mm: {bearing.ball_diameter_mm}는 bearing.pitch_diameter_mm"
+            f"({bearing.pitch_diameter_mm})보다 작아야 한다"
+        )
+    return errors
 
 
 def deep_merge(base: Mapping[str, Any], overlay: Mapping[str, Any]) -> dict[str, Any]:
