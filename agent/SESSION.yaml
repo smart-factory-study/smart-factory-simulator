@@ -8,7 +8,7 @@ steps:
   done: true
 - do: '_lib/build.py: 3.2절 함수 다섯 개와 --out 인자 처리(3.1절)'
   check: selftest 실행으로 확인(A1)
-  done: false
+  done: true
 - do: '_lib/selftest.py: 시험 모델과 변형 세 개(_missing_node, _moved_vertex, _changed_material)를 --out에만 쓴다'
   check: A1
   done: false
