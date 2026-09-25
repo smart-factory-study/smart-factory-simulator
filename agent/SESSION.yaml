@@ -9,7 +9,7 @@ steps:
   done: true
 - do: 'state.py: LineState, InFlight, 상태 전이(02 4절), 파생 필드, listener 변경 알림 + test_state.py'
   check: A1
-  done: false
+  done: true
 - do: 'products/draw.py: p(s), 추첨 순서, 유형별 파라미터·반폭 + test_products_draw.py'
   check: A4, A5
   done: false
@@ -28,4 +28,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 2: state.py LineState와 test_state.py'
+next_action: 'step 3: products/draw.py 추첨과 test_products_draw.py'
