@@ -149,3 +149,41 @@ def test_impulse_jitter_is_pure_function_of_seed_race_k(params):
             expected = splitmix64(splitmix64(SEED * 2 + race) ^ k) / 2**64
             assert model._jitter_u(race, k) == expected
             assert 0.0 <= expected < 1.0
+
+
+# ---- 4절 온도 -------------------------------------------------------------------------------
+
+
+def test_thermal_initial_value_is_target_at_start(params):
+    thermal = ThermalModel(params, SEED, RPM, 0.0)
+    assert thermal.value == pytest.approx(37.0)
+    assert ThermalModel(params, SEED, RPM, 1.0).value == pytest.approx(55.0)
+    assert ThermalModel(params, SEED, 0.0, 1.0).value == pytest.approx(25.0)
+
+
+def test_thermal_fault_10_running_reaches_55_after_5_tau(params):
+    thermal = ThermalModel(params, SEED, RPM, 0.0)  # 기본 기동(37.0 °C)에서 Fault Level 10으로
+    steps = round(5 * params.tau_s / params.chunk_s)  # 300초 = 3,000 chunk
+    values = [thermal.step(RPM, severity(10, params.severity_exponent)) for _ in range(steps + 1)]
+    assert values[-1] == pytest.approx(55.0, abs=0.3)
+    assert values[0] == pytest.approx(37.0, abs=0.3)
+
+
+def test_thermal_stopped_cools_to_ambient_after_5_tau(params):
+    thermal = ThermalModel(params, SEED, RPM, 0.0)
+    steps = round(5 * params.tau_s / params.chunk_s)
+    values = [thermal.step(0.0, 0.0) for _ in range(steps + 1)]
+    assert values[-1] == pytest.approx(25.0, abs=0.3)
+
+
+def test_thermal_publishes_two_decimals_with_noise_stream_2(params):
+    thermal = ThermalModel(params, SEED, RPM, 0.0)
+    rng = np.random.default_rng([SEED, 2])
+    expected_t = 37.0
+    alpha = 1 - np.exp(-params.chunk_s / params.tau_s)
+    for _ in range(20):
+        value = thermal.step(RPM, 1.0)
+        assert value == round(expected_t + params.noise_c * rng.standard_normal(), 2)
+        assert round(value, 2) == value
+        # T_k는 chunk를 만든 뒤 한 번 갱신한다
+        expected_t += (55.0 - expected_t) * alpha

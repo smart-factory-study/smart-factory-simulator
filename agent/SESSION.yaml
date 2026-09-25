@@ -15,7 +15,7 @@ steps:
     문자 그대로는 같은 절의 표준편차 조건과 모순이다(테스트 주석과 PR 본문에 적음)
 - do: 'vibration/model.py: ThermalModel(1차 지연, 노이즈 스트림)'
   check: A1 (온도 55.0·25.0 ± 0.3 °C)
-  done: false
+  done: true
 - do: 스펙트럼·포락·Kurtosis·RMS 테스트(FFT는 테스트 안에서만)
   check: A1, A2
   done: false
@@ -31,4 +31,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 3: ThermalModel 테스트'
+next_action: 'step 4: 스펙트럼·포락 테스트'
