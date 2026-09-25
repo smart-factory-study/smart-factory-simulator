@@ -11,7 +11,7 @@ steps:
   done: true
 - do: '_lib/selftest.py: 시험 모델과 변형 세 개(_missing_node, _moved_vertex, _changed_material)를 --out에만 쓴다'
   check: A1
-  done: false
+  done: true
 - do: 'check_glb.py: 3.4절 1~9번 검사, --glb, --same(sha256 먼저, 아니면 D-32 정규화 비교)'
   check: A2, A4
   done: false
@@ -26,4 +26,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 2: blender/scripts/_lib/build.py 작성'
+next_action: 'step 4: blender/scripts/check_glb.py 작성'
