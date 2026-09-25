@@ -21,7 +21,8 @@ steps:
     미리보기 PNG 363 KB를 눈으로 확인: 벨트, 롤러 끝 표시, 프레임, 투입 터널과 호퍼, 배출 터널과 수거함이 docstring대로다'
 - do: --out 임시 폴더 재생성 결과를 check_glb.py --same으로 비교
   check: A3
-  done: false
+  done: true
+  note: rule sha256으로 같다
 - do: ASSET_PLAN 2.1절 표가 확정값으로 적혀 있고 contract.py와 같은지 확인(값은 그대로)
   check: A4
   done: false
@@ -31,4 +32,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 4: --out 재생성 비교'
+next_action: 'step 5: ASSET_PLAN 2.1절 표와 contract.py 확인'
