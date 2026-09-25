@@ -1,0 +1,6 @@
+status: verifying
+commit: f5cc39673616edf1bd37f78d2155f1b67940c5ed
+checks:
+  A1: pass
+  A2: pass
+  A3: pending
