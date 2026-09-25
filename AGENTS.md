@@ -36,6 +36,17 @@
 | 단계별 절차 | `agent/core/process/<단계>.md` (`next`가 알려준다) |
 | 작성 예시 | `agent/core/examples/` (실제 상태로 취급하지 않는다) |
 | Shared 계약·Issue·프로세스 채택 | `agent/core/process/90-shared.md` |
+| 3D 모델 규칙과 절차 | `blender/README.md` |
+| 3D 에셋 전체 계획과 공용 기준 (치수, 노드 이름, 검사) | `blender/docs/ASSET_PLAN.md` |
+
+## Blender
+
+`blender/`의 모델을 만들거나 고칠 때는 위 두 문서를 먼저 읽는다. 핵심 규칙:
+
+- 모델의 원본은 `blender/scripts/<model>.py`다. MCP나 GUI에서 고친 값은 스크립트에 옮기고, commit하는 `.glb`와 미리보기는 명령줄(`blender --background --factory-startup --python ...`) 실행 결과만 쓴다.
+- web 코드가 찾는 노드 이름과 기준점은 `ASSET_PLAN.md` 2.3절이 약속이다. web이 쓰기 시작한 뒤에는 `blender/`만 고치는 task에서 바꾸지 않는다.
+- 외부 모델·텍스처·HDRI와 MCP의 외부 에셋 연동은 쓰지 않는다.
+- Blender 커넥터는 사용자가 띄워 둔 Blender를 조작한다. 씬을 지우는 스크립트를 저장하지 않은 작업이 있는 파일에서 실행하기 전에는 사용자에게 묻는다.
 
 ## Shared
 
