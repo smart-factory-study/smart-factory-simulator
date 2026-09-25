@@ -14,7 +14,8 @@
 | Fault Level(0~10) 조작과 그에 따른 진동 변화 | Vision 추론, Grad-CAM |
 | 합성 진동·온도 생성 (수학적 Fault Injection) | 라인 정지 여부 판단 (Operations만 결정) |
 | 진동 크기에 따른 불량 확률로 칩 생산, 제품 이미지 출력 | 설비-품질 통계, Dashboard |
-| Vision 학습·평가 이미지와 PdM 학습 진동 데이터 생성 | 데이터베이스 접근 (Operations만 기록) |
+| PdM 학습 진동 데이터 생성 | 데이터베이스 접근 (Operations만 기록) |
+| | Vision 학습·평가 이미지 생성 (2절 결정, Shared 4.1과 다름: 12절 O12) |
 | MQTT 이벤트 발행, Conveyor 제어 명령 수신과 물리적 정지 표현 | Ground Truth를 AI 추론 입력으로 전달 |
 | Timestamp·`sensor_id`·`product_id` 생성 | |
 
@@ -32,6 +33,8 @@
 | 생산 속도 | 분당 30개(2초에 1개). 시연 5분 동안 150개 |
 | 설비 사양 | RPM, 베어링 형상 등은 임의 값을 설정으로 둔다 |
 | PdM 학습 데이터 | 불량 생산 로직을 소유한 이 Component가 생성한다 |
+| Vision 학습 이미지 | 생성하지 않는다. Shared 4.1 Vision Dataset Generation과 다르므로 Shared 반영이 필요하다 (12절 O12) |
+| 렌더링 환경 | 맥북의 일반 브라우저만 쓴다. headless 브라우저와 브라우저 자동화(Playwright 등)는 쓰지 않는다 |
 | 실행 환경 | Docker Compose로 로컬 실행. 맥북 브라우저에서 바로 시뮬레이션을 본다 |
 | 3D 에셋 | 외부 에셋 없이 직접 모델링한다 |
 | 동시 접속 | 고려하지 않는다 |
@@ -214,7 +217,7 @@ Shared 계약이 아니다. 이 저장소 안에서만 쓰며 web과 server를 �
 | `GET /` | 빌드된 web 정적 파일 |
 | `POST /api/products/{product_id}/image` | 브라우저가 캡처한 JPEG 업로드 |
 | `GET /api/products/{product_id}/image` | 시연 화면의 제품 이미지 표시 |
-| `GET /api/state`, `PUT /api/fault-level` | 브라우저 UI 없이 상태 조회·조작 (E2E, 스크립트) |
+| `GET /api/state`, `PUT /api/fault-level` | 브라우저 UI 없이 상태 조회·조작 (스크립트, 디버깅) |
 | `GET /healthz` | 컨테이너 기동 확인 |
 
 인증은 두지 않는다(Shared 13절).
@@ -224,13 +227,11 @@ Shared 계약이 아니다. 이 저장소 안에서만 쓰며 web과 server를 �
 | 모드 | 용도 | 렌더러 | MQTT | 출력 |
 |---|---|---|---|---|
 | interactive | 시연. 맥북 브라우저에서 Fault Level을 바꾼다 | 맥북 브라우저 | 연결 | 이벤트, `products/` |
-| dataset-vision | Vision 학습·평가 이미지 대량 생성 | Playwright가 구동하는 Chromium | 연결하지 않음 | `training/`, `evaluation/`와 라벨 |
 | dataset-pdm | PdM 학습 진동 데이터 생성 | 없음 (server만 실행) | 연결하지 않음 | 라벨을 붙인 진동 파일 |
 
-- **dataset-vision**: `tools/dataset/`의 실행기가 server를 dataset 설정으로 띄우고 결과를 `training/`, `evaluation/`에 쓴다. Chromium을 컨테이너 안에서 돌릴지 맥 호스트에서 돌릴지는 12절 O9에서 정한다. 라벨 형식도 미정이다(O6).
 - **dataset-pdm**: 4.3절과 같은 진동 모델로 Fault Level별 구간을 벽시계와 무관하게 실시간보다 빠르게 생성한다. 각 구간에 `fault_level`과 `severity`를 라벨로 붙인다. 파일 형식과 저장 위치는 PdM과의 계약이다(O10).
-- runtime(interactive)의 Randomization 강도는 dataset-vision보다 약하게 두되 설정으로 조정한다. 학습 분포와 운영 분포의 차이는 Vision mAP(Shared 2절)에 영향을 주므로 두 강도를 같은 설정 파일에서 관리한다.
-- `integration`의 E2E에서 사람 없이 제품 이미지를 만들려면 브라우저를 자동으로 구동해야 한다. 방식은 O9 결과를 따른다.
+- 렌더링은 사람이 연 맥북 브라우저에서만 일어난다. headless 브라우저를 쓰지 않으므로, 브라우저를 열지 않은 상태에서는 진동과 Line Status만 발행되고 제품은 생성되지 않는다(5절). 사람 없이 제품 이미지까지 만드는 자동 E2E는 범위 밖이다.
+- interactive 모드의 제품 이미지에는 약한 Randomization(위치·회전·조명의 작은 변화)을 설정으로 적용할 수 있다. 기본값은 끈다.
 
 ## 9. 디렉터리 구조 (제안)
 
@@ -242,7 +243,7 @@ factory-simulator/
 │  ├─ src/
 │  │  ├─ scene/                  # 라인, 컨베이어, 연마·세정 장비, 칩 메시와 애니메이션 (직접 모델링)
 │  │  ├─ defects/                # scratch, dent, contamination 렌더링
-│  │  ├─ randomization/          # 조명·카메라·위치·회전·배경·결함 파라미터 적용
+│  │  ├─ randomization/          # 제품 위치·회전·조명의 약한 변화 (선택)
 │  │  ├─ capture/                # 검사 카메라, offscreen 렌더, JPEG 업로드
 │  │  ├─ ui/                     # Fault Level 조작, 상태·제품 이미지 표시
 │  │  ├─ bridge/                 # WebSocket client와 메시지 타입
@@ -263,7 +264,6 @@ factory-simulator/
 │  │  └─ datasets/               # dataset-pdm 생성기
 │  ├─ tests/
 │  └─ pyproject.toml
-├─ tools/dataset/                # dataset-vision 실행기 (Playwright)
 ├─ config/config.example.yaml    # 설정 예시 (실제 값은 commit하지 않음)
 ├─ .env.example
 └─ Dockerfile                    # web 빌드 후 server 이미지에 포함
@@ -280,7 +280,6 @@ factory-simulator/
 | server 테스트 | pytest | 제안 |
 | web | Vite, TypeScript, three, npm | 제안. npm은 도구 수를 줄이기 위해 |
 | MQTT client | aiomqtt 또는 paho-mqtt 2.x | 미정. asyncio 루프 안에서 발행·구독 가능한 것 |
-| 브라우저 자동화 | Playwright Chromium | 제안. dataset-vision과 E2E |
 
 진동은 chunk 단위로 벡터화해 생성하므로 한 asyncio 프로세스로 충분하다. 성능 최적화는 하지 않는다(Shared 2절).
 
@@ -300,7 +299,7 @@ factory-simulator/
 | Payload | ID 형식(`^P-[0-9]{8}$`), timestamp 형식, Product Created에 Ground Truth 필드가 없는지 확인한다 |
 | 제어 | STOP 수신 후 칩 투입 중지, `motor_rpm` 0, Line Status 발행 |
 | 생산 속도 | 가동 5분 동안 Product Created가 약 150건 발행되는지 확인한다 |
-| web | 타입 검사, 빌드, 순수 로직 단위 테스트, Playwright로 페이지 로드와 캡처 업로드 확인 |
+| web | 타입 검사, 빌드, 순수 로직 단위 테스트. 페이지 로드와 캡처 업로드는 맥북 브라우저에서 수동으로 확인한다 |
 
 실제로 실행해 본 명령만 `agent/config.yaml`의 `verify`에 올린다.
 
@@ -315,8 +314,9 @@ factory-simulator/
 | O3 | `product_id` 유일성 범위와 재기동 시 순번. 순번이 초기화되면 rename이 기존 이미지를 덮어쓴다 | Shared (CONVENTIONS) + 이 Component | 기동 시 `products/`의 최대 번호 다음부터 발급 |
 | O4 | runtime Ground Truth의 기록 위치와 형식 | 이 Component, Vision과 맞춤 | `evaluation/runtime/` 아래 JSON Lines. Vision은 평가에만 사용 |
 | O5 | Conveyor 정지 시 진동 발행을 멈추는지, 저진폭 노이즈를 계속 보내는지 | Shared | 모터 정지 상태의 노이즈를 계속 발행 |
-| O6 | `training/`·`evaluation/` 라벨 형식(YOLO txt, COCO JSON 등) | Shared (INTERFACES) | 미정 |
 | O7 | Conveyor Control 명령 집합(STOP만인지 START 포함인지)과 Line Status 필드 | Shared | STOP·START 둘 다. Shared 16절 "Conveyor Start / Stop Control" |
 | O8 | `sensor_id` 형식 | Shared (CONVENTIONS) | `motor01` |
-| O9 | dataset-vision과 E2E에서 브라우저를 어디서 구동할지 (컨테이너 안 headless Chromium vs 맥 호스트 Playwright) | 이 Component, `integration`과 맞춤 | GPU 없는 컨테이너에서 WebGL 렌더링이 되는지 확인한 뒤 결정 |
 | O10 | PdM 학습 진동 데이터의 파일 형식과 저장 위치. Shared 5.4절 Image Storage에는 진동 데이터 디렉터리가 없다 | Shared (ARCHITECTURE 5.4, INTERFACES) | 미정 |
+| O12 | Vision 학습·평가 이미지를 이 Component가 만들지 않기로 했다. Shared ARCHITECTURE 4.1 Vision Dataset Generation과 INTERFACES Image Reference의 `training/`·`evaluation/` 기록 주체를 고쳐야 한다 | Shared (ARCHITECTURE 4.1, 17절, INTERFACES) | 학습 데이터 출처는 Vision이 정한다 |
+
+O6(학습 이미지 라벨 형식)과 O9(headless 브라우저 구동 위치)는 Vision 학습 이미지를 만들지 않고 headless를 쓰지 않기로 하면서 없앴다.
