@@ -3,8 +3,9 @@
 VENV := server/.venv
 VENV_PY := $(VENV)/bin/python
 VENV_STAMP := $(VENV)/.installed
+WEB_STAMP := web/node_modules/.installed
 
-.PHONY: venv server-test
+.PHONY: venv server-test web-install web-check web-build
 
 venv: $(VENV_STAMP)
 
@@ -17,3 +18,15 @@ $(VENV_STAMP): server/requirements.txt server/requirements-dev.txt
 
 server-test: venv
 	$(VENV_PY) -m pytest -q -m "not docker" server/tests
+
+web-install: $(WEB_STAMP)
+
+$(WEB_STAMP): web/package-lock.json
+	cd web && npm ci --no-audit --no-fund
+	touch $(WEB_STAMP)
+
+web-check: web-install
+	cd web && npm run typecheck && npm test && npm run build
+
+web-build: web-install
+	cd web && npm run build

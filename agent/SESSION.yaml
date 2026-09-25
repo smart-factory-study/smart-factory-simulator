@@ -9,7 +9,7 @@ steps:
   note: package-lock.json은 npx npm@11(11.20.0)로 만들었다. 시스템 npm 10.9.2의 npm install은 vitest 5 추가 때 arborist 오류(edgesOut)로 죽는다. npm ci는 10.9.2에서 동작한다
 - do: Makefile에 web-install, web-check, web-build 대상 추가(10 2절). 기존 venv·server-test 유지
   check: make -n web-check && make web-install
-  done: false
+  done: true
 - do: src/bridge/protocol.ts(06 전체 메시지 타입과 파서), src/util/prng.ts(mulberry32)
   check: npx tsc --noEmit
   done: false
@@ -27,4 +27,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 2: Makefile web 대상'
+next_action: 'step 3: protocol.ts와 prng.ts'
