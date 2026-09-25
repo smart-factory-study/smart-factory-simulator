@@ -45,7 +45,7 @@
 | `08-dataset-pdm.md` | dataset-pdm CLI, 생성, 결정성 |
 | `09-runtime.md` | 설정 파일 구조, 환경 변수, Dockerfile, compose, 포트, 스크립트 |
 | `10-verification.md` | 테스트 전략, verify 명령, 수동 확인 목록 |
-| `DECISIONS.md` | 결정 기록 D-01~D-35 |
+| `DECISIONS.md` | 결정 기록 D-01~D-38 |
 | `AGREEMENTS.md` | 교차 Component 약속 A-01~A-17 |
 | `HUMAN.md` | 사람이 할 일 H-1~H-4 |
 
@@ -78,4 +78,5 @@ ARCHITECTURE.md는 이 spec의 배경과 근거다. 그 2절 결정은 그대로
 
 - spec 변경은 해당 파일과 그것을 가리키는 파일을 같은 PR에서 고친다. 결정이 바뀌면 `DECISIONS.md`에 새 항목을 추가한다.
 - `AGREEMENTS.md`를 바꾸면 "맞출 Component"가 달라질 수 있다. PR 본문에 적고 `HUMAN.md` H-2 대상으로 남긴다.
+- spec 리뷰 기록은 `docs/reviews/`에 있다. 구현에는 필요 없다.
 - 참고한 Shared commit: `c5f9def6cbcf59c6e0a61a24861d84204b14d590`(2026-09-25 main, 원격 Contents API로 읽음).

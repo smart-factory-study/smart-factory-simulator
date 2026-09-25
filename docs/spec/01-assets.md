@@ -39,14 +39,14 @@
 
 | 항목 | 결정 | 근거 |
 |---|---|---|
-| 2.1절 라인 치수 | 초안 값을 확정한다: 벨트 폭 0.30 m, 윗면 0.80 m, 길이 3.0 m, `mount_polisher`는 벨트 시작에서 1.0 m, `inspect_point`는 2.0 m, 칩 시연 크기 0.11 × 0.08 × 0.012 m, 벨트 속도 0.15 m/s(web 설정) | D-31 |
-| 8절 칩 시연 크기 | 위 값. server 설정 `chip.size_m`이 원본이다(`04-products.md` 4절) | D-28 |
+| 2.1절 라인 치수 | 표의 초안 값을 그대로 확정한다. 값은 여기 옮기지 않는다. 원본: 라인 치수는 ASSET_PLAN 2.1절(= `contract.py`), 칩 크기는 server 설정 `chip.size_m`(`04-products.md` 4절), 벨트 속도는 `line.belt_speed_mps`(`02-server-core.md` 5절) | D-31 |
+| 8절 칩 시연 크기 | ASSET_PLAN 2.1절 값. 원본은 server 설정 `chip.size_m`이다("web 설정"이 아니다) | D-28 |
 | 8절·README 8절 `.glb` 경로 | server `/models/` 제공, 원본은 `blender/exports/` 하나 | D-23 |
 | 8절 정지 상태 색 표시 | 하지 않는다 | D-31 |
 | README 8절 Git LFS | 쓰지 않는다 | D-31 |
 | 3.5절 재현성 대체 기준 | sha256 동일이 안 되면 정규화 비교를 승인 없이 쓴다 | D-32 |
 | `capture_origin` 높이 | 벨트 윗면보다 0.20~0.45 m 위. web은 실제 높이로 화각을 계산하므로 이 범위 안이면 어느 값이든 된다. ASSET-4의 `check_glb.py --assembly`에 이 범위 검사를 넣는다 | `07-web.md` 7절 |
-| 기존 manual acceptance | ASSET-2~4 A4(미리보기 판정)와 ASSET-5 A2(조립 리뷰)는 사람 task HUM-1의 M-01로 옮긴다. ASSET-2 A5(치수 승인)는 "`contract.py`의 치수가 이 표의 값과 같다"는 command 검사로 바꾼다 | D-03 |
+| 기존 manual acceptance | ASSET-2~4 A4(미리보기 판정)와 ASSET-5 A2(조립 리뷰)는 사람 task HUM-1의 M-01로 옮긴다. ASSET-2 A5(치수 승인)는 "`contract.py`의 치수가 ASSET_PLAN 2.1절 표의 값과 같다"는 command 검사로 바꾼다 | D-03 |
 
 ## 4. 변경 규칙
 

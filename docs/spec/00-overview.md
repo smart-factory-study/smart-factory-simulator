@@ -13,7 +13,7 @@
 
 | ID | 관찰할 수 있는 결과 | 확인 |
 |---|---|---|
-| C-01 | 저장소 루트에서 `docker compose up -d --build` 한 번으로 Mosquitto와 이 Component가 뜨고 30초 안에 `GET http://localhost:8000/healthz`가 200이다 | smoke(자동) |
+| C-01 | 저장소 루트에서 `docker compose up -d --build` 한 번으로 Mosquitto와 이 Component가 뜨고, 그 명령이 끝난 뒤(이미지 빌드 제외) 30초 안에 `GET http://localhost:8000/healthz`가 200이다 | smoke(자동) |
 | C-02 | 브라우저가 없어도 `factory/sensor/motor01/vibration`이 초당 10개(±1), 각 축 1,000샘플로 발행되고 `factory/line/status`가 retain으로 1초마다 발행된다 | smoke(자동) |
 | C-03 | 렌더러가 연결되어 보이는 동안 투입이 `line_time` 2초마다 1건이다. 가동 300초에 150건(±1) | 단위(자동, 가짜 시계) |
 | C-04 | 업로드된 제품마다 `products/P-XXXXXXXX.jpg`가 rename으로 생기고, 그 뒤 Ground Truth 한 줄과 Product Created가 이 순서로 나온다. Payload와 파일이 `AGREEMENTS.md` A-06~A-08을 만족한다 | 단위 + smoke(가짜 렌더러) |

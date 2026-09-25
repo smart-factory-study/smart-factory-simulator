@@ -32,7 +32,7 @@ Fault Level f (0~10) ──▶ 심각도 s = (f / 10)^γ ──┬─▶ 결함 
 ```text
 v_a[n] = R_a[n] + P_a[n] + σ_n · ξ_a[n]
 
-R_a[n] = G_a · Σ_{h=1..3} A_h(s) · sin(h·(θ[n] + ψ_a) + ϕ_h)          # rpm = 0이면 0
+R_a[n] = G_a · Σ_{h=1..3} A_h(s) · sin(h·(θ[n] + ψ_a) + ϕ_h)   (rpm > 0),   R_a[n] = 0   (rpm = 0)
 A_1(s) = B_1 + U_max·s                                                # 1X + Unbalance
 A_h(s) = B_h · (1 + g_h·s)   (h = 2, 3)                               # 고조파 증가
 
@@ -115,17 +115,23 @@ T_{k+1} = T_k + (T*(rpm_k, s_k) − T_k) · (1 − e^{−chunk_s / τ_T})
 N = fs × chunk_s                                  # 1000
 t0 = wall_ns()를 밀리초로 내림, m0 = mono()          # 루프 시작 때 한 번
 k = 0
+snap = (state.motor_rpm, state.severity)          # chunk 0이 시작하는 순간의 상태
 반복:
     sleep until m0 + (k + 1) × chunk_s            # chunk 구간이 끝날 때까지
+    next_snap = (state.motor_rpm, state.severity) # 방금 시작한 다음 chunk의 상태
     k_done = floor((mono() − m0) / chunk_s) − 1   # 끝난 마지막 chunk 번호
     if (k_done − k) × chunk_s > max_gap_s:        # 호스트 잠자기 등
         WARNING 로그, k = k_done                  # 건너뛴다. 생성기는 skip_to(k × N)
-    rpm, s = state.motor_rpm, state.severity      # chunk 하나 동안 고정
+        snap = next_snap                          # 건너뛴 구간의 시작 상태는 모르므로 현재 상태
+    rpm, s = snap                                 # chunk 하나 동안 고정
     x, y, z = model.generate(n_start = k × N, n = N, rpm, s)
     temp = thermal.step(rpm, s)
     publish(timestamp = t0 + k × chunk_s, seq = k, rpm, temp, x, y, z)
     k += 1
+    snap = next_snap
 ```
+
+- **chunk는 그 구간이 시작하는 순간의 상태로 만든다**(`DECISIONS.md` D-36). 구간이 끝난 뒤 읽은 상태를 쓰면, 구간 도중의 Fault Level 변경이 그보다 이른 `timestamp`의 chunk에 들어가 as-of join(`AGREEMENTS.md` A-04)과 어긋난다. 그래서 상태 변경은 변경 시각 뒤에 시작하는 첫 chunk부터 반영된다(샘플 시각 기준 최대 0.1초 늦음). 밀린 chunk를 보충하는 동안에는 스냅숏이 조금 늦게 찍힐 수 있다.
 
 - 벽시계를 샘플마다 읽지 않는다. `sleep(chunk_s)` 반복이 아니라 절대 목표 시각을 쓰므로 지연이 쌓이지 않는다.
 - 밀렸지만 `max_gap_s` 이하면 기다리지 않고 연달아 만든다(보충).

@@ -160,9 +160,10 @@ vibration/model, products/draw, mqtt/payloads → seeds (numpy, 표준 라이브
 2. `IMAGE_ROOT/products/`, `IMAGE_ROOT/ground_truth/`를 만든다(있으면 그대로).
 3. `products/.P-*.jpg.tmp`를 지운다(이전 실행의 잔여).
 4. `product_seq`를 탐색한다(`04-products.md` 6절).
-5. `LineState` 생성, listener 등록.
-6. MQTT adapter 시작(`connect_async`, `loop_start`). Broker가 없어도 기동을 계속한다.
-7. 주기 작업 세 개 시작. 로그 한 줄: 모드, 포트, Broker URL, `IMAGE_ROOT`, seed, `config_sha256`.
+5. `ground_truth/products.jsonl`의 끝을 정리하고 연다(`04-products.md` 8절).
+6. `LineState` 생성, listener 등록.
+7. MQTT adapter 시작(`connect_async`, `loop_start`). Broker가 없어도 기동을 계속한다.
+8. 주기 작업 세 개 시작. 로그 한 줄: 모드, 포트, Broker URL, `IMAGE_ROOT`, seed, `config_sha256`.
 
 종료(SIGINT·SIGTERM → uvicorn lifespan 종료):
 1. 주기 작업 취소.

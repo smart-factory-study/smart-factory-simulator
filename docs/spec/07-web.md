@@ -53,7 +53,7 @@ web/
   - `d ≥ defectDist`면 결함 텍스처로 바꾼다(한 번).
   - `d ≥ inspectDist`이고 아직 캡처하지 않았으면 캡처한다(한 번). 프레임이 늦어 지나쳤어도 캡처는 검사 지점 위치에서 한다(7절).
   - `d ≥ endDist`면 제거하고 텍스처·재질·geometry를 dispose한다.
-- 새 `hello`를 받으면(재연결) 벨트 위 칩을 모두 지운다. server가 `in_flight`를 비웠기 때문이다.
+- 새 `hello`를 받으면(재연결) 벨트 위 칩과 아직 보내지 않은 캡처·업로드 대기열을 모두 지운다. server가 `in_flight`를 비웠고, server가 재기동했다면 같은 `product_id`가 다른 제품에 다시 발급될 수 있기 때문이다(`04-products.md` 6절).
 
 ## 4. 칩 메시와 텍스처
 
@@ -104,7 +104,7 @@ web/
 3. 캡처 renderer로 `render(scene, captureCamera)` → `canvas.toBlob(cb, "image/jpeg", capture.jpeg_quality)`.
 4. 조명을 끄고 칩을 원래 위치로 되돌린다.
 5. 불량이면 bbox를 계산한다(아래). 결과를 이 탭의 `bboxCache[product_id]`에 둔다(`?debug=bbox`용).
-6. `fetch("/api/products/{id}/image" + (bbox ? "?bbox=" + bbox.join(",") : ""), {method: "POST", headers: {"Content-Type": "image/jpeg"}, body: blob})`. 201이면 끝. 409는 `console.warn`, 그 밖은 `console.error`와 화면의 업로드 실패 수 +1. 재시도하지 않는다.
+6. `fetch("/api/products/{id}/image" + (bbox ? "?bbox=" + bbox.join(",") : ""), {method: "POST", headers: {"Content-Type": "image/jpeg"}, body: blob})`. 201이면 끝. 409는 `console.warn`, 그 밖(네트워크 오류 포함)은 `console.error`와 화면의 업로드 실패 수 +1. 재시도하지 않는다(`DECISIONS.md` D-38).
 
 **bbox**(`capture/bbox.ts`, 순수 함수 `projectBounds(bounds, chipMatrixWorld, camera, width, height) -> [x1, y1, x2, y2]`):
 - `bounds`의 네 모서리를 윗면 높이(칩 로컬 y = T/2 + 0.0002)의 로컬 점으로 만들고 캡처 자세의 칩 `matrixWorld`로 월드로 옮긴다.

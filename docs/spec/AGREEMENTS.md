@@ -98,6 +98,7 @@
 | `vibration_x/y/z` | number[1000] | 가속도(g), 소수 4자리. x 수평 반경, y 수직 반경, z 축 방향 |
 
 - 발행 시각은 chunk 구간이 끝난 뒤다(`timestamp` + 0.1초 + 생성 시간). 약 25 KB, 초당 10개.
+- chunk 하나의 `rpm`과 진동 상태(Fault Level)는 그 chunk가 **시작하는 시각**(`timestamp`)의 라인 상태다. 구간 도중의 변경은 다음 chunk부터 반영된다.
 - 분석 윈도우는 소비자가 정한다. BPFO(107.5 Hz)를 인접 고조파(90·120 Hz)와 나누려면 약 1 Hz 해상도, 즉 연속 10개 chunk(1초)를 이어 붙인 윈도우가 필요하다. 이어 붙일 때 `seq`가 1씩 증가하는지 확인한다.
 - 설비 기본값(참고, 설정으로 바뀜): 1,800 RPM, 베어링 SKF 6205 형상(BPFO 107.5 Hz, BPFI 162.5 Hz, 2×BSF 141.4 Hz, FTF 12.0 Hz).
 
@@ -111,7 +112,11 @@
 
 ## A-04 센서 Payload의 `fault_level` 제외
 
-**결정**: Sensor Vibration에 `fault_level`을 넣지 않는다. 현재 Fault Level은 Line Status(A-12)에만 있다. 시계열 적재에 `fault_level` 열이 필요하면 Operations가 각 chunk의 `timestamp` 시점에 가장 최근에 받은 Line Status의 `fault_level`을 붙인다(as-of join). Fault Level이 바뀌면 Line Status가 즉시 발행되므로 오차는 전달 지연 수준이다.
+**결정**: Sensor Vibration에 `fault_level`을 넣지 않는다. 현재 Fault Level은 Line Status(A-12)에만 있다. 시계열 적재에 `fault_level` 열이 필요하면 Operations가 각 chunk에 as-of join으로 붙인다.
+
+- 규칙: chunk `timestamp` 이하의 `timestamp`를 가진 Line Status 중 가장 최근 것의 `fault_level`. 해당 Line Status가 없으면(구독 시작 직후 등) null.
+- Fault Level이 바뀌면 Line Status가 즉시 발행되고, 새 값으로 만든 첫 chunk는 그 뒤에 시작해 0.1초 이상 늦게 발행된다(A-03). 그래서 보통 Line Status가 먼저 도착하지만 Topic 사이의 도착 순서는 보장되지 않는다. 늦게 온 Line Status로 이미 적재한 행을 고칠지는 Operations가 정한다.
+- 오차: 변경 경계에서 최대 chunk 하나(0.1초)와 발행 지연(수 ms)이다. 평가·상관분석 용도로 충분하다.
 
 **Shared 현재**: ARCHITECTURE 4.1 최소 데이터와 5.2절에 `fault_level` 포함. 같은 문서 8절은 PdM 입력에 Fault Level을 쓰지 않는다고 하고, INTERFACES는 "여기의 Fault Level은 Dashboard 표시와 평가용이며 AI 추론 입력이 아니다"(Line Status 설명)라고 한다.
 
@@ -212,7 +217,8 @@
 **결정**
 - 형식은 Shared 그대로 `^P-[0-9]{8}$`.
 - 유일성 범위: **Image Storage 볼륨 하나의 수명**. 이 Component는 기동할 때 `products/P-*.jpg`의 최대 번호 다음부터 발급한다. 볼륨을 지우면 1부터 다시 시작하므로, integration은 볼륨과 데이터베이스를 함께 초기화한다.
-- 번호는 증가만 한다. 발급했지만 이미지가 저장되지 않은 번호(만료, 렌더러 교체, 재기동)는 건너뛴다. 즉 발행된 번호 사이에 빈 번호가 있을 수 있다.
+- 번호는 투입 순서로 커진다. Product Created로 발행된 번호는 같은 볼륨에서 다시 쓰지 않는다.
+- 발급했지만 발행하지 않은 번호(만료, 렌더러 교체, 저장 실패)는 건너뛰므로 발행된 번호 사이에 빈 번호가 있을 수 있다. 재기동 전에 발급만 된 번호는 재기동 뒤 다시 발급될 수 있다(외부에 나간 적이 없으므로 충돌하지 않는다).
 - production sequence는 `product_id`의 숫자 부분이다. 별도 필드를 두지 않는다.
 
 **Shared 현재**: CONVENTIONS ID 표: `product_id` "유일성 범위: 미정", production sequence "미정 / 미정 / 미정".

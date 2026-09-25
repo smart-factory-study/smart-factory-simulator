@@ -45,7 +45,8 @@
 - rpm 0: 평균 |x| < 0.003 g, 표준편차가 `noise_g`의 ±10%.
 - f = 0, 2, …, 10(1초씩): x축 RMS가 단조 증가. f=10의 Kurtosis가 f=0보다 1 이상 크다.
 - 스펙트럼(1초, fs 10 kHz): f=5에서 30 Hz와 60 Hz가 각각 주변 ±5 Hz 중앙값의 10배 이상.
-- 포락 스펙트럼(2.8~3.6 kHz 대역 통과 후 해석 신호 크기, 테스트 안에서 FFT로 구현): f=10에서 BPFO ±1 Hz 최댓값이 20~300 Hz 중앙값의 10배 이상, f=0에서는 3배 미만.
+- 포락 스펙트럼(y축 1초, 2.8~3.6 kHz 대역 통과 후 해석 신호 크기의 진폭 스펙트럼, 테스트 안에서 FFT로 구현). BPFO 진폭 = BPFO ±1 Hz 구간의 최댓값. f = 0, 2, …, 10에서 이 값이 순증가한다(C-06). f=10에서 20~300 Hz 중앙값의 10배 이상, f=0에서는 3배 미만.
+- 상태 스냅숏(D-36): chunk 구간 도중에 Fault Level을 바꾸면 그 chunk는 이전 `s`, 다음 chunk부터 새 `s`로 만들어진다(가짜 시계, 모델 호출 인자로 확인).
 - 온도: f=10 가동으로 5τ(300초) 뒤 55.0 ± 0.3 °C, STOPPED 5τ 뒤 25.0 ± 0.3 °C.
 - 루프(가짜 시계, C-07): 반복마다 0~5 ms 무작위 지연을 넣어 300초 동안 3,000 chunk, 모든 발행 시각이 `timestamp + 0.1초` 이상 `+ 0.2초` 미만, `seq` 0~2999 연속, timestamp가 100 ms 격자. 가짜 시계를 5초 건너뛰면 WARNING 한 번과 `seq`가 50 증가.
 - 성능: chunk 하나 생성 평균 5 ms 이하(100회 평균, `metric` 대신 assert).
@@ -58,6 +59,8 @@
 - ID 탐색: `products/`에 `P-00000007.jpg`, `.P-00000009.jpg.tmp`, `readme.txt`가 있으면 다음 발급 `P-00000008`, tmp는 지워짐.
 - 업로드 순서(C-04): `FakePublisher.publish_product`가 불릴 때 최종 파일이 있고 Ground Truth 마지막 줄이 그 제품이며 tmp 파일이 없음을 그 안에서 확인한다.
 - 업로드 오류: `06-internal-api.md` 3절 표의 각 코드가 해당 입력에서 나온다. 실패 뒤 `in_flight`가 남아 있다(storage_error 제외).
+- Ground Truth 쓰기 실패(D-37, 쓰기를 실패하게 만든 가짜): 500 `storage_error`, 최종 이미지 없음, `publish_product` 호출 없음, `products.jsonl` 크기가 쓰기 전과 같음.
+- Ground Truth 끝 정리: 마지막 줄이 `\n` 없이 잘린 `products.jsonl`로 기동한 뒤 업로드하면 파일의 모든 줄이 JSON으로 읽히고 새 제품 줄이 마지막이다.
 - Payload 검사: Product Created에 A-06 네 필드만 있고 A-08 Ground Truth 필드 이름(`defect`, `defect_type`, `bbox`, `fault_level`, `severity`, …)이 없다. `product_id` 정규식, timestamp 정규식.
 - WebSocket: 연결 → `hello`, `state` 순서. `visibility visible` 직후 첫 `product.spawn`, 가짜 시계로 2초 뒤 두 번째. 두 번째 연결 → 첫 연결이 `superseded` 받고 4001로 닫힘. `hidden`이면 투입 멈춤. 잘못된 메시지에 `error`.
 - HTTP: `/healthz`, `/api/state`, `PUT /api/fault-level`(범위 오류 422), `POST /api/conveyor`(`source: local`), 이미지 GET(404, 400), `web_dist` 없음 503.
@@ -96,7 +99,7 @@
 
 `scripts/smoke.py`(C-01·C-02·C-04):
 1. `FSIM_HTTP_PORT=18000 FSIM_MQTT_PORT=11883 docker compose -p fsim-smoke up -d --build`.
-2. `/healthz` 200을 60초까지 기다림.
+2. `up` 명령이 끝난 시각부터 `/healthz`를 0.5초 간격으로 부르고, 200까지 걸린 시간이 30초 이하인지 확인한다(C-01). 이미지 빌드 시간은 여기에 넣지 않고 출력만 한다.
 3. paho로 `factory/#` 구독, 3초간 센서 30 ± 3개와 retained Line Status 확인.
 4. `PUT /api/fault-level {"value": 10}`, `fake_renderer.py --url http://127.0.0.1:18000 --count 3` 실행.
 5. 세 `product_id`의 Product Created 수신, `docker compose -p fsim-smoke exec -T factory-simulator test -f /data/products/<id>.jpg`, Ground Truth에 세 줄.

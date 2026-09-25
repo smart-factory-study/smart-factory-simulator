@@ -17,11 +17,12 @@
 
 ## H-2 교차 Component 약속 반영
 
+- 사람만 하는 일은 agent에게 요청하는 것과 승인·merge다. 분석·게시안 작성·각 저장소의 변경은 agent가 한다. 저장소 규칙상 agent는 요청 없이 Shared Issue를 검토하거나 게시하지 못하고, 다른 저장소를 고치지 못하므로 요청은 사람이 한다.
 - 방법:
-  1. `AGREEMENTS.md` 각 항목의 "바꿀 것"을 Shared 문서에 반영한다. agent에게 "AGREEMENTS를 Shared에 DOCUMENT_CHANGE로 제안해"라고 요청하면 `agent/core/process/90-shared.md` 5절 절차로 게시안을 만든다(게시는 명시적 요청이 있어야 한다). 승인·merge는 책임자가 한다.
-  2. 이때 Shared main에 이미 있는 vision-inspection의 Issue(I-1 범위 축소 제안, I-4 명확화 질문)를 함께 검토한다. A-15(Vision 학습 이미지)와 겹칠 수 있다. 이 Component는 아직 읽지 않았다.
-  3. 각 Component 저장소에 "맞출 Component" 열의 변경을 지시한다(각 저장소의 agent가 수행).
-  4. 선택: Shared 반영이 merge되면 이 저장소의 `SHARED_CONFIG.json` `contract_ref`를 그 commit으로 채택하고, `AGREEMENTS.md` 머리말을 "Shared `<SHA>`에 반영됨"으로 바꾸는 task를 요청한다.
+  1. 이 저장소의 agent에게 "AGREEMENTS를 Shared에 DOCUMENT_CHANGE로 제안하고, 관련 Shared Issue(vision-inspection의 I-1 범위 축소 제안, I-4 명확화 질문)도 함께 검토해"라고 요청한다. agent가 `agent/core/process/90-shared.md` 절차로 Issue 분석(A-15와 겹치는지)과 게시안을 만들고, 게시 전에 확인을 받는다.
+  2. 게시안을 승인하고 Shared PR을 리뷰·merge한다.
+  3. 각 Component 저장소의 agent에게 "`factory-simulator` `docs/spec/AGREEMENTS.md`의 '맞출 Component' 항목에 맞춰"라고 요청한다(저장소마다 한 번).
+  4. 선택: Shared 반영이 merge되면 이 저장소의 agent에게 `SHARED_CONFIG.json` `contract_ref`를 그 commit으로 채택하고 `AGREEMENTS.md` 머리말을 "Shared `<SHA>`에 반영됨"으로 바꾸도록 요청한다.
 - 건너뛰면: 이 Component의 완료에는 영향이 없다. 다른 Component가 Shared 후보(센서 Payload의 `fault_level`, 샘플 단위 메시지 등)대로 구현하면 통합 때 형식이 맞지 않는다.
 
 ## H-3 브라우저 확인 (HUM-1)

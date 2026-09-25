@@ -55,7 +55,7 @@
 5. `last_command` 갱신 → Line Status 즉시 발행(3절). 로그: 적용은 INFO, 거부는 WARNING(payload 앞 200바이트 포함).
 
 - 같은 처리기를 `POST /api/conveyor`가 부른다. 이때 `source: "local"`, `command_id`는 `local-` + UUID4 16진수 12자리, `timestamp` 검증은 건너뛴다.
-- `STOP`의 효과는 상태 전이로 모두 따라온다: `motor_rpm = 0` → 다음 chunk부터 반영(최대 0.1초), `production_active = false` → 라인 시계·투입 정지, WebSocket `state` 즉시 전송.
+- `STOP`의 효과는 상태 전이로 모두 따라온다: `motor_rpm = 0` → 명령 뒤에 시작하는 첫 chunk부터 반영(샘플 시각 기준 최대 0.1초, `03-vibration.md` 5절), `production_active = false` → 라인 시계·투입 정지, WebSocket `state` 즉시 전송.
 
 ## 5. 연결 상태와 재연결
 

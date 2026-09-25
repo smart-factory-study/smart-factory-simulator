@@ -83,7 +83,7 @@ p(s) = p_min + (p_max − p_min) · s²
 
 ## 6. `product_id` 발급과 재기동
 
-- 기동 시 `IMAGE_ROOT/products/`에서 `^P-(\d{8})\.jpg$`에 맞는 파일 이름의 최댓값을 `product_seq`로 둔다. 없으면 0. 다음 발급은 +1(`AGREEMENTS.md` A-09).
+- 기동 시 `IMAGE_ROOT/products/`에서 `^P-(\d{8})\.jpg$`에 맞는 파일 이름의 최댓값을 `product_seq`로 둔다. 없으면 0. 다음 발급은 +1(`AGREEMENTS.md` A-09). 그래서 이전 실행에서 발급만 하고 저장하지 않은 번호는 재기동 뒤 다시 쓰인다. 발행된 적이 없는 번호라 외부와 충돌하지 않는다.
 - 임시 파일(`.P-*.jpg.tmp`)은 탐색 전에 지운다(`02-server-core.md` 9절).
 - 탐색은 `os.scandir` 한 번이다. 파일이 수만 개여도 기동 지연은 1초 미만이다.
 
@@ -92,10 +92,10 @@ p(s) = p_min + (p_max − p_min) · s²
 `POST /api/products/{product_id}/image`(형식은 `06-internal-api.md` 3절). 처리 순서:
 
 1. `now = wall_ns()`를 먼저 읽는다. 이것이 제품 `timestamp`다.
-2. 검증: id 형식 → `in_flight`에 있는지 → Content-Type `image/jpeg` → 크기(1 byte ~ 2 MiB) → JPEG 시작(`FF D8 FF`)과 끝(`FF D9`) → bbox 규칙(불량이면 필수, 양품이면 없어야 함, 범위). 실패하면 해당 오류를 돌려주고 `in_flight`는 그대로 둔다(같은 캡처를 고쳐 다시 올릴 수 있다).
+2. 검증: id 형식 → `in_flight`에 있는지 → Content-Type `image/jpeg` → 크기(1 byte ~ 2 MiB) → JPEG 시작(`FF D8 FF`)과 끝(`FF D9`) → bbox 규칙(불량이면 필수, 양품이면 없어야 함, 범위). 실패하면 해당 오류를 돌려주고 `in_flight`는 그대로 둔다. web은 재시도하지 않으므로(`DECISIONS.md` D-38) 그 제품은 결국 만료로 세어진다. 남겨 두는 이유는 테스트 도구나 수동 재전송이 같은 id로 다시 올릴 수 있게 하기 위해서다.
 3. 최종 경로 `products/{id}.jpg`가 이미 있으면 409 `already_exists`, 덮어쓰지 않는다.
 4. 임시 파일 `products/.{id}.jpg.tmp`에 쓰고 닫는다 → `os.rename(tmp, final)`. 실패하면 임시 파일을 지우고, `in_flight`에서 제거하고, ERROR 로그, 500 `storage_error`. 발행하지 않는다.
-5. Ground Truth 한 줄 추가(8절). 실패하면 ERROR 로그만 남기고 계속한다(이미지는 이미 완성됐다).
+5. Ground Truth 한 줄 추가(8절). 실패하면 방금 rename한 최종 파일을 지우고(아직 발행 전이라 외부에 알려지지 않았다), `in_flight`에서 제거하고, ERROR 로그, 500 `storage_error`. 발행하지 않는다(`DECISIONS.md` D-37). Product Created는 Ground Truth가 있는 제품에만 나간다(`AGREEMENTS.md` A-06·A-08).
 6. `Publisher.publish_product({schema_version, product_id, timestamp, image_path})`.
 7. `in_flight`에서 제거, `created += 1`, `recent_products` 앞에 추가(최대 6개), 상태 변경 알림.
 8. 201 응답.
@@ -106,5 +106,7 @@ p(s) = p_min + (p_max − p_min) · s²
 ## 8. Ground Truth 기록
 
 - 파일 `IMAGE_ROOT/ground_truth/products.jsonl`을 append 모드로 열어 한 줄(`json.dumps(…, separators=(",", ":"), ensure_ascii=False) + "\n"`)을 쓰고 flush한다. 프로세스 동안 파일을 열어 둔다.
+- 기동 때 열기 전에 파일이 `\n`으로 끝나지 않으면(이전 실행이 줄을 쓰다 죽음) 마지막 `\n` 뒤를 잘라 내고 WARNING 로그를 남긴다. 그러지 않으면 새 줄이 깨진 줄에 붙어 새 기록까지 망가진다.
+- 한 줄을 쓰기 전 파일 크기를 기억하고, 쓰기·flush가 실패하면 그 크기로 truncate한 뒤 7절 5번의 실패 처리로 간다.
 - 필드는 `AGREEMENTS.md` A-08. 값의 출처: `timestamp`·`image_path`는 7절, `image_size`는 설정 `capture.width/height`, `spawned_at`·`fault_level`·`severity`·`defect_probability`·`render_seed`·`defect_params`는 `InFlight`, `bbox`는 업로드 query.
 - Ground Truth 필드는 MQTT Payload, 파일 이름, 로그의 INFO 이하 메시지에 넣지 않는다.
