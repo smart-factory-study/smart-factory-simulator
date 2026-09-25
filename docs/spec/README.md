@@ -54,7 +54,7 @@
 충돌하면 앞의 것을 따른다.
 
 1. 책임자의 현재 지시(채팅)
-2. `AGENTS.md`의 불변 규칙. 단, `DECISIONS.md` 1절의 절차 예외(D-01~D-05)는 책임자가 승인했다
+2. `AGENTS.md`의 불변 규칙. 단, `DECISIONS.md` 1절의 절차 예외 중 D-01~D-04는 책임자가 2026-09-25 대화에서 지시·승인했고, D-05는 책임자가 위임한 범위에서 Agent가 정했다
 3. 이 spec(`docs/spec/`). 교차 Component 항목은 `AGREEMENTS.md`가 `contract_ref`를 대신한다(D-04)
 4. `docs/COMPONENT.md`
 5. `blender/README.md`, `blender/docs/ASSET_PLAN.md`(에셋 세부. `01-assets.md` 3절이 미결 사항을 정했다)
