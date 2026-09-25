@@ -31,7 +31,8 @@ steps:
     앱 lifespan 연결은 계획대로 SRV-3
 - do: server 단위 테스트 전체
   check: A8 (make server-test)
-  done: false
+  done: true
+  note: spec 03 3·6절에 설정 범위, 임펄스 소속 chunk·시작 번호, 정수 ns 시각 계산을 보충했다
 attempts: {}
 evidence: {}
-next_action: 'step 7: make server-test'
+next_action: agent.py verify
