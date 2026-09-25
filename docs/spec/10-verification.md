@@ -69,8 +69,9 @@
 
 - 단위: `payloads.sensor/product/status/offline`이 A-03·A-06·A-12의 필드·형식과 같다(예시 JSON을 테스트 데이터로 둔다). `parse_control`이 A-11의 정상·오류 입력마다 올바른 결과와 `error` 코드.
 - 연동(Docker `eclipse-mosquitto:2.1.2-alpine`, `DECISIONS.md` D-09): 가짜 시계가 아닌 실제 시계로 앱을 띄운다.
-  - 3초 동안 센서 30 ± 3개, 각 1,000샘플, JSON 크기 40 KB 미만.
+  - 3초 동안 센서 30 ± 3개, 각 1,000샘플, JSON 크기 40 KB 미만, `seq` 연속, `timestamp` 100 ms 간격.
   - 새 구독자가 retained Line Status(`online: true`)를 받는다.
+  - 상태 변화 없이 4초 동안 Line Status를 1초 ± 0.3초 간격으로 3개 이상 받는다(C-02 "1초마다", `DECISIONS.md` D-48).
   - STOP 발행 → 0.5초 안에 Line Status `STOPPED`, `motor_rpm 0`, `last_command.result APPLIED`, 같은 `command_id`(C-05). START → `RUNNING`. 같은 명령 반복 → `NO_CHANGE`.
   - 앱 시작 전에 retained STOP을 발행해 둠 → 앱은 `RUNNING` 유지, `last_command.error == "retained_ignored"`.
   - 잘못된 JSON → `REJECTED`, `invalid_json`.
@@ -87,6 +88,7 @@
 - `camera.ts`: `h = 0.3`, `field 0.16`에서 fov 29.86° ± 0.05°. 칩 윗면의 +X 점이 이미지 중앙보다 오른쪽, −Z 점이 위쪽.
 - `bbox.ts`: 알려진 카메라에서 칩 윗면 전체 AABB의 투영이 이미지 중앙에 대칭이고 폭이 `640 × 0.11 / 0.16 ± 2 px`. 범위 밖 점은 잘림. 결과가 정수이고 `x1 < x2`, `y1 < y2`.
 - `prng.ts`: mulberry32 알려진 값.
+- 업로드(`capture/upload.ts`, fetch 주입): 불량이면 `?bbox=x1,y1,x2,y2`, 양품이면 query 없음, `Content-Type: image/jpeg`, 요청 한 번. 201 성공, 409는 실패 수 그대로, 500·네트워크 오류는 재시도 없이 실패 수 +1(`07-web.md` 7절, D-38, D-48).
 - typecheck와 build 성공.
 
 ### 3.6 smoke와 가짜 렌더러 (`scripts/smoke.py`, `scripts/fake_renderer.py`)
@@ -115,7 +117,7 @@
 
 ### 3.8 에셋
 
-`blender/docs/ASSET_PLAN.md` 3.4·3.5절과 기존 ASSET task의 command acceptance. 추가로 ASSET-4의 `--assembly` 검사에 `capture_origin` 높이 범위(벨트 윗면 위 0.20~0.45 m, `01-assets.md` 3절)를 넣는다.
+`blender/docs/ASSET_PLAN.md` 3.4·3.5절과 기존 ASSET task의 command acceptance. 추가로 ASSET-4의 `--assembly` 검사에 `capture_origin` 높이 범위(칩 윗면 = 벨트 윗면 + 칩 두께 위 0.20~0.45 m, `DECISIONS.md` D-44)를 넣는다.
 
 ## 4. verify 명령과 추가 시점
 
@@ -126,9 +128,9 @@
 | 기존 | | `{name: agent-files, run: "python3 agent/core/tools/validate.py"}` |
 | 1 | ASSET-5 (scope에 `agent/config.yaml` 추가) | `{name: assets, run: "python3 blender/scripts/check_glb.py conveyor && python3 blender/scripts/check_glb.py polisher && python3 blender/scripts/check_glb.py inspection_camera && python3 blender/scripts/check_glb.py --assembly"}` |
 | 2 | SRV-1 | `{name: server-unit, run: "make server-test"}` |
-| 3 | SRV-5 | `{name: server-docker, run: "make server-docker-test"}` |
+| 3 | SRV-6 (MQTT task, D-39) | `{name: server-docker, run: "make server-docker-test"}` |
 | 4 | WEB-1 | `{name: web, run: "make web-check"}` |
-| 5 | RUN-1 | `{name: smoke, run: "make smoke"}` |
+| 5 | RUN-2 (smoke task, D-40) | `{name: smoke, run: "make smoke"}` |
 
 - 전제: Docker Desktop이 실행 중이다(`HUMAN.md` H-1). smoke는 이미지 빌드 때문에 처음에 수 분 걸린다(`check_timeout` 1800초 안).
 - Blender 재생성 비교(ASSET task의 A3)는 느려서 공통 verify에 넣지 않는다.

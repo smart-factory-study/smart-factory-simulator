@@ -46,7 +46,7 @@
 | `08-dataset-pdm.md` | dataset-pdm CLI, 생성, 결정성 |
 | `09-runtime.md` | 설정 파일 구조, 환경 변수, Dockerfile, compose, 포트, 스크립트 |
 | `10-verification.md` | 테스트 전략, verify 명령, 수동 확인 목록 |
-| `DECISIONS.md` | 결정 기록 D-01~D-47 (D-39~ 계획) |
+| `DECISIONS.md` | 결정 기록 D-01~D-48 (D-39~ 계획) |
 | `AGREEMENTS.md` | 교차 Component 약속 A-01~A-17 |
 | `HUMAN.md` | 사람이 할 일 H-1~H-4 |
 

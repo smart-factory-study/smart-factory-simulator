@@ -5,7 +5,7 @@
 
 | ID | 계획에서의 시점 | 필요한 task | 준비가 안 됐을 때 |
 |---|---|---|---|
-| 등록 | 이 계획의 리뷰 뒤, 첫 ASSET·SRV task 전 | 모든 task | `README.md` 6절 등록 PR이 merge되어야 `agent.py next`가 task를 고른다 |
+| 등록 | 이 계획 PR(등록 포함, `README.md` 6절)의 merge. 첫 ASSET·SRV task 전 | 모든 task | 이 PR이 main에 merge되어야 `agent.py next`가 task를 고른다 |
 | H-1 | 계속. 특히 아래 task를 시작하기 전 | 아래 표 | 해당 task의 verify가 실패해 task가 멈춘다(`80-escalate.md` tool). 잘못 통과하지는 않는다 |
 | H-2 | 아무 때나. 권장: SRV-6 merge 뒤(Payload·제어 형식이 테스트로 굳은 뒤), 시스템 통합 전 | 없음(PLAN task 아님) | 이 Component의 완료에는 영향 없음 |
 | H-3 | RUN-2 merge 뒤 | HUM-1 | C-11 미충족 |

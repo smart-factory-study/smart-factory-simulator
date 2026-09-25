@@ -35,33 +35,34 @@ spec 00 6절의 RUN-1을 둘로 나눴다(D-40). smoke는 가짜 렌더러와 fi
         text: 저장소 루트 Dockerfile로 이미지가 빌드된다
         check: {type: command, run: "docker build --build-arg GIT_COMMIT=$(git rev-parse HEAD) -t factory-simulator:local ."}
       - id: A2
-        text: compose up -d --build가 끝난 뒤 30초 안에 /healthz가 200이다 (C-01 사전 확인, 포트·프로젝트는 개발 compose와 겹치지 않게)
+        text: compose up -d --build가 끝난 시각부터 30초 안에 /healthz가 200이다 (C-01 사전 확인, 포트·프로젝트는 개발 compose와 겹치지 않게. 기본 포트는 A7)
         check:
           type: command
           run: |
             export COMPOSE_PROJECT_NAME=fsim-run1 FSIM_HTTP_PORT=18001 FSIM_MQTT_PORT=11884 GIT_COMMIT=$(git rev-parse HEAD)
             docker compose up -d --build || { docker compose down -v; exit 1; }
-            ok=1
-            for i in $(seq 60); do
-              if curl -fsS http://127.0.0.1:18001/healthz >/dev/null 2>&1; then ok=0; echo "healthz ok, try $i"; break; fi
+            start=$(date +%s); ok=1
+            while [ $(( $(date +%s) - start )) -le 30 ]; do
+              if curl -fsS --max-time 1 http://127.0.0.1:18001/healthz >/dev/null 2>&1; then ok=0; echo "healthz ok after $(( $(date +%s) - start ))s"; break; fi
               sleep 0.5
             done
             [ "$ok" -eq 0 ] || docker compose logs --tail 100
             docker compose down -v
             exit "$ok"
       - id: A3
-        text: scripts/conveyor.sh STOP과 START가 MQTT로 적용되어 retained Line Status가 각각 STOPPED·RUNNING, last_command.result APPLIED, source mqtt다
+        text: MQTT 연결(retained Line Status online true)을 확인한 뒤 scripts/conveyor.sh STOP과 START가 MQTT로 적용되어, 제한 시간(각 약 10초) 안에 retained Line Status가 각각 STOPPED·RUNNING, last_command.result APPLIED, source mqtt가 된다
         check:
           type: command
           run: |
             export COMPOSE_PROJECT_NAME=fsim-run1 FSIM_HTTP_PORT=18001 FSIM_MQTT_PORT=11884 GIT_COMMIT=$(git rev-parse HEAD)
             docker compose up -d --build || { docker compose down -v; exit 1; }
-            for i in $(seq 60); do curl -fsS http://127.0.0.1:18001/healthz >/dev/null 2>&1 && break; sleep 0.5; done
-            sleep 2
-            status() { docker compose exec -T mosquitto mosquitto_sub -t factory/line/status -C 1 -W 5; }
-            check() { python3 -c "import json, sys; d = json.loads(sys.stdin.read()); c = d.get('last_command') or {}; print(d.get('conveyor'), c); sys.exit(0 if d.get('conveyor') == sys.argv[1] and c.get('command') == sys.argv[2] and c.get('result') == 'APPLIED' and c.get('source') == 'mqtt' else 1)" "$1" "$2"; }
+            for i in $(seq 60); do curl -fsS --max-time 1 http://127.0.0.1:18001/healthz >/dev/null 2>&1 && break; sleep 0.5; done
+            status() { docker compose exec -T mosquitto mosquitto_sub -t factory/line/status -C 1 -W 2 2>/dev/null; }
+            check() { python3 -c "import json, sys; d = json.loads(sys.stdin.read() or '{}'); c = d.get('last_command') or {}; print(d.get('conveyor'), c); sys.exit(0 if d.get('online') is True and (sys.argv[1] == 'online' or d.get('conveyor') == sys.argv[1] and c.get('command') == sys.argv[2] and c.get('result') == 'APPLIED' and c.get('source') == 'mqtt') else 1)" "$1" "$2"; }
+            wait_status() { for i in $(seq 20); do status | check "$1" "$2" && return 0; sleep 0.5; done; return 1; }
             ok=1
-            scripts/conveyor.sh STOP plan-check && sleep 1 && status | check STOPPED STOP && scripts/conveyor.sh START && sleep 1 && status | check RUNNING START && ok=0
+            wait_status online - && scripts/conveyor.sh STOP plan-check && wait_status STOPPED STOP && scripts/conveyor.sh START && wait_status RUNNING START && ok=0
+            [ "$ok" -eq 0 ] || docker compose logs --tail 100
             docker compose down -v
             exit "$ok"
       - id: A4
@@ -73,12 +74,15 @@ spec 00 6절의 RUN-1을 둘로 나눴다(D-40). smoke는 가짜 렌더러와 fi
       - id: A6
         text: docs/COMPONENT.md 실행·검증 환경 절이 실제 실행 방법(compose, 스크립트, 로컬 실행)으로 바뀌었다
         check: {type: command, run: "! grep -qF 'server·web·Docker 구성은 아직 없다' docs/COMPONENT.md && grep -qF 'docker compose up -d --build' docs/COMPONENT.md && grep -qF 'scripts/conveyor.sh' docs/COMPONENT.md"}
+      - id: A7
+        text: 환경 변수와 .env 없이 해석한 compose 구성이 프로젝트 factory-simulator, 127.0.0.1:8000(화면·HTTP)과 127.0.0.1:1883(Mosquitto)을 연다 (C-01의 기본 명령·주소, spec 09 6절)
+        check: {type: command, run: "env -u FSIM_HTTP_PORT -u FSIM_MQTT_PORT -u COMPOSE_PROJECT_NAME docker compose --env-file /dev/null config --format json | python3 -c \"import json, sys; d = json.load(sys.stdin); p = {k: [(x.get('host_ip'), str(x.get('published')), x.get('target')) for x in v.get('ports', [])] for k, v in d['services'].items()}; print(d['name'], p); ok = d['name'] == 'factory-simulator' and ('127.0.0.1', '8000', 8000) in p.get('factory-simulator', []) and ('127.0.0.1', '1883', 1883) in p.get('mosquitto', []); sys.exit(0 if ok else 1)\""}
     size: M
 ```
 
 단계 개요:
 1. `Dockerfile`(09 5절 그대로), `.dockerignore`. → A1, A4
-2. `compose.yaml`, `docker/mosquitto.conf`(09 6절), `.env.example`(09 3절). → A2, A5
+2. `compose.yaml`, `docker/mosquitto.conf`(09 6절), `.env.example`(09 3절). → A2, A5, A7
 3. `scripts/conveyor.sh`(A-11 JSON, `command_id` `demo-<epoch ms>`), `scripts/mqtt_watch.sh`(`--sensor` 포함). 둘 다 `docker compose exec`만 쓰므로 `COMPOSE_PROJECT_NAME`을 따른다. → A3, A5
 4. `docs/COMPONENT.md` 실행·검증 환경 절. → A6
 5. A1~A4를 직접 실행해 시간을 PR 본문에 적는다.

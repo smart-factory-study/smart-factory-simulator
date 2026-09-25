@@ -317,3 +317,9 @@
 - 결정: (a). stamp(`server/.venv/.installed`)를 만들기 전에 쓴다. pytest는 `server/pyproject.toml`의 `pythonpath`를 그대로 쓴다.
 - 이유: 추가 의존이 없고 spec의 명령이 그대로 동작한다. (c)는 문서의 모든 명령을 바꿔야 한다.
 - 영향: SRV-1(`Makefile`), `09-runtime.md` 4절(SRV-1이 한 줄 보충)
+
+### D-48 계획 리뷰(Codex 1) 반영: 검증 보강과 merge 방식
+- 문맥: `docs/reviews/plan-codex-1.md`. C-02의 "Line Status 1초마다"와 "초당 10개"를 3초 합계만으로는 확인하지 못한다. WEB-3의 업로드 요청은 자동 검사가 없다. spec 10 4절의 verify 추가 task 이름이 D-39·D-40 분해 전 이름이다. 에셋 `_lib`를 import하면 `blender/` 아래 `__pycache__`가 생기는데 무시 규칙이 없어 `agent.py verify`·`finish`가 거부한다. merge 방식이 정해지지 않아 squash면 evidence commit이 main 이력에서 사라진다.
+- 결정: (1) SRV-6에 `test_status_published_every_second`(4초 동안 1초 ± 0.3초 간격 3개 이상)를 추가하고 `test_sensor_rate_and_size`에 `seq` 연속·`timestamp` 100 ms 간격을 넣는다. (2) WEB-3에 `web/tests/upload.test.ts`(fetch 주입 업로드 함수)를 추가한다. (3) spec 10 4절의 `server-docker`는 SRV-6, `smoke`는 RUN-2가 넣는다. spec 10 3.8절의 캡처 높이 기준은 D-44(칩 윗면). (4) ASSET-1이 `blender/.gitignore`에 `__pycache__/`를 넣고 A5로 확인한다. (5) 조율 agent는 PR을 merge commit으로 merge한다(squash·rebase 금지). (6) RUN-1에 기본 compose 포트(8000·1883) 검사 A7을 둔다.
+- 이유: 완료 정의의 문장과 acceptance가 같은 성질을 가리켜야 한다. 도구가 거부하는 조건은 계획 단계에서 없앤다.
+- 영향: `10-verification.md` 3.4·3.5·3.8·4절, `docs/plan/01-assets.md`·`05-mqtt.md`·`07-web.md`·`09-runtime.md`·`README.md` 6절

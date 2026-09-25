@@ -104,16 +104,16 @@ BOOT-1 ─┬─▶ ASSET-1 ─▶ ASSET-2 ─┬─▶ ASSET-3 ─┬─▶ ASS
 
 | ID | 확인 | task(acceptance) |
 |---|---|---|
-| C-01 | compose 기동 뒤 30초 안 `/healthz` 200 | RUN-1(A2 사전 확인), RUN-2(A1 `make smoke`) |
-| C-02 | 센서 초당 10개(±1)·1,000샘플, Line Status retain 1초 | SRV-6(A2 `test_sensor_rate_and_size`, `test_retained_status_online`), RUN-2(A1) |
+| C-01 | compose 기동 뒤 30초 안 `/healthz` 200 | RUN-1(A2 사전 확인, A7 기본 포트 8000·1883), RUN-2(A1 `make smoke`) |
+| C-02 | 센서 초당 10개(±1)·1,000샘플, Line Status retain 1초 | SRV-6(A2 `test_sensor_rate_and_size`, `test_retained_status_online`, `test_status_published_every_second`), RUN-2(A1) |
 | C-03 | 활성 300초 150건(±1) | SRV-3(A2 `test_active_300s_spawns_150`) |
 | C-04 | rename → Ground Truth → Product Created 순서, A-06~A-08 | SRV-5(A1 `test_publish_after_file_and_ground_truth`, A3, A5), SRV-6(A6), RUN-2(A1, A3) |
-| C-05 | STOP 0.5초 안 STOPPED·0 RPM·APPLIED, START 재개 | SRV-6(A3 `test_stop_applied_within_half_second`, `test_start_and_repeat`), RUN-1(A3), RUN-2(A1) |
+| C-05 | STOP 0.5초 안 STOPPED·0 RPM·APPLIED, 투입 정지, START 재개 | SRV-6(A3 `test_stop_applied_within_half_second`, `test_start_and_repeat`), 투입 정지·재개는 SRV-3(A3, `LineState.conveyor`에서 파생. MQTT·로컬 제어가 같은 처리기로 이 값을 바꾼다), RUN-1(A3), RUN-2(A1) |
 | C-06 | RMS·BPFO 포락 진폭 단조 증가, 불량 비율이 `p(s)`와 맞음 | SRV-2(A2 `test_rms_increases_with_fault_level`, `test_bpfo_envelope_increases_with_fault_level`), SRV-3(A4 `test_defect_ratio_matches_p`) |
 | C-07 | 5분 동안 발행 시각이 `timestamp + 0.1초` 이후, 0.1초 안 | SRV-2(A5 `test_publish_times_stay_on_sample_clock`) |
 | C-08 | 같은 seed 두 번 `.npy` 바이트 동일 | SRV-7(A1 `test_same_seed_identical_bytes`) |
 | C-09 | 에셋 `check_glb.py`·조립 검사, 명령줄 재생성 동일 | ASSET-1(A3·A4 `--same`), ASSET-2~4(A2·A3), ASSET-4(A4 `--assembly`), ASSET-5(A4, verify `assets`) |
-| C-10 | web 타입 검사·단위 테스트·빌드 | WEB-1(A1), WEB-2(A3), WEB-3(A4), verify `web` |
+| C-10 | web 타입 검사·단위 테스트·빌드 | WEB-1(A1), WEB-2(A3), WEB-3(A4, A5 업로드 요청), verify `web` |
 | C-11 | M-01~M-14 사람 통과 | HUM-1(M01~M14) |
 | C-12 | 5분 시연 | HUM-2(T1~T3) |
 

@@ -9,7 +9,7 @@
 |---|---|---|---|
 | WEB-1 | SRV-1 | M | Vite 프로젝트, `protocol.ts`·`ws.ts`·`lineClock.ts`·`prng.ts`, 화면 틀(패널·썸네일·overlay·CSS), Makefile web 대상, verify `web` |
 | WEB-2 | WEB-1, ASSET-5 | M | `assets.ts`(노드 찾기, `Layout`), `stage.ts`, `kinematics.ts`, `chip.ts`(양품 텍스처), `machines.ts`, 칩 흐름 연결 |
-| WEB-3 | WEB-2 | M | `shapes.ts`·`paint.ts`(결함), `camera.ts`·`bbox.ts`·`capture.ts`(캡처·업로드), debug 표시 |
+| WEB-3 | WEB-2 | M | `shapes.ts`·`paint.ts`(결함), `camera.ts`·`bbox.ts`·`capture.ts`·`upload.ts`(캡처·업로드), debug 표시 |
 
 - WEB-1은 `Makefile`이 있어야 하므로 SRV-1 뒤다. server 코드에는 의존하지 않는다(테스트는 node 환경 vitest).
 - WEB-2는 실제 `.glb`의 노드 이름을 테스트로 확인한다(`tests/assets.test.ts`, D-42). 그래서 M1 뒤다.
@@ -41,8 +41,8 @@
         text: package.json 의존이 모두 정확한 버전(^·~ 없음)이고 package-lock.json이 있으며, scripts가 dev·build·typecheck(tsc --noEmit)·test(vitest run)이고 tsconfig가 strict다 (D-10, D-11)
         check: {type: command, run: "test -f web/package-lock.json && python3 -c \"import json, sys; p = json.load(open('web/package.json')); d = {**p.get('dependencies', {}), **p.get('devDependencies', {})}; bad = [k for k, v in d.items() if not v[:1].isdigit()]; s = p.get('scripts', {}); ok = not bad and 'dev' in s and 'build' in s and s.get('typecheck', '').startswith('tsc --noEmit') and s.get('test', '').startswith('vitest run'); print(bad, s); sys.exit(0 if ok else 1)\" && grep -Eq '\"strict\" *: *true' web/tsconfig.json"}
       - id: A4
-        text: 외부 폰트·CDN 주소를 쓰지 않는다 (07 1절)
-        check: {type: command, run: "! grep -rEn 'https?://' web/index.html web/src"}
+        text: 외부 폰트·CDN 주소를 쓰지 않는다 (07 1절. XML 네임스페이스 http://www.w3.org/는 주소가 아니므로 제외)
+        check: {type: command, run: "! grep -rEn 'https?://' web/index.html web/src | grep -v 'http://www.w3.org/'"}
       - id: A5
         text: agent/config.yaml verify에 spec 10 4절의 web 명령이 그대로 있다
         check: {type: command, run: "python3 -c \"import sys, yaml; v = yaml.safe_load(open('agent/config.yaml'))['verify']; sys.exit(0 if {'name': 'web', 'run': 'make web-check'} in v else 1)\" && make -n web-build >/dev/null"}
@@ -117,6 +117,9 @@
       - id: A4
         text: web 타입 검사·단위 테스트·빌드가 통과한다 (C-10)
         check: {type: command, run: "make web-check"}
+      - id: A5
+        text: 업로드 함수(fetch 주입)가 불량이면 POST /api/products/{id}/image?bbox=x1,y1,x2,y2, 양품이면 query 없이 Content-Type image/jpeg로 한 번만 요청하고, 201은 성공, 409는 실패 수를 늘리지 않으며, 500과 네트워크 오류는 재시도 없이 실패 수를 1 늘린다 (07 7절 6번, D-38, D-48)
+        check: {type: command, run: "make web-install >/dev/null && cd web && npx vitest run tests/upload.test.ts"}
     size: M
 ```
 
@@ -125,8 +128,8 @@
 2. `chip.ts`에 결함 텍스처와 표시 시점 교체.
 3. `capture/camera.ts`(화각·방향·높이 검사, 높이 오류 overlay). → A2
 4. `capture/bbox.ts`(`projectBounds`). → A3
-5. `capture/capture.ts`: 두 번째 renderer, 한 프레임 하나, 조명, `toBlob`, 업로드(재시도 없음, 실패 수), `bboxCache`, 재연결 시 대기열 비움.
+5. `capture/capture.ts`: 두 번째 renderer, 한 프레임 하나, 조명, `toBlob`, `bboxCache`, 재연결 시 대기열 비움. 업로드 요청은 fetch를 주입받는 순수 함수(`capture/upload.ts`)로 분리해 node 환경에서 테스트한다(재시도 없음, 실패 수). JPEG 내용은 HUM-1 M-07. → A5
 6. Randomization(10절), `?debug=bbox`·`?debug=stats`(8절).
-7. 테스트, `make web-check`. → A4
+7. 테스트, `make web-check`. → A1~A5
 
 읽을 spec: 07 4·5·7·8·10절, 04 4절(결함 좌표계·반폭), 06 3절(업로드), 10 3.5절, D-24~D-30·D-38.

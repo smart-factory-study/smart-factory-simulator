@@ -26,6 +26,8 @@
 | ASSET-5 A2(조립 리뷰, manual) | 삭제. HUM-1 M-01로 옮김 | spec 01 3절 |
 | ASSET-5 scope `blender/**` | `agent/config.yaml` 추가, A3·A4로 verify `assets` 확인 | D-05, spec 10 4절 |
 | scope `blender/**` | `docs/spec/01-assets.md`, `docs/spec/DECISIONS.md` 추가 | D-41 |
+| ASSET-1 A2·A4 음성 검사 | 변형 GLB가 있는지 먼저 `test -f` (파일이 없어서 실패해도 통과하던 구멍) | Codex 리뷰 1 |
+| ASSET-1 A5 | commit된 시험용 파일, `blender/` 전체 untracked, `__pycache__` 무시까지 확인 | Codex 리뷰 1, D-48 |
 
 M1 milestone의 `proposed`와 "사람이 리뷰했다" exit criteria는 `00-overview.md` 1절 블록으로 바꾼다.
 
@@ -56,16 +58,16 @@ M1 milestone의 `proposed`와 "사람이 리뷰했다" exit criteria는 `00-over
         check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-selftest\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$out\" && test -f \"$out/selftest.glb\" && test -f \"$out/selftest.png\""}
       - id: A2
         text: check_glb.py가 시험용 GLB를 통과시키고, 노드 이름을 하나 뺀 시험용 GLB는 실패시킨다
-        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-check\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$out\" && python3 blender/scripts/check_glb.py selftest --glb \"$out/selftest.glb\" && ! python3 blender/scripts/check_glb.py selftest --glb \"$out/selftest_missing_node.glb\""}
+        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-check\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$out\" && test -f \"$out/selftest_missing_node.glb\" && python3 blender/scripts/check_glb.py selftest --glb \"$out/selftest.glb\" && ! python3 blender/scripts/check_glb.py selftest --glb \"$out/selftest_missing_node.glb\""}
       - id: A3
         text: 같은 스크립트를 두 번 실행한 GLB가 check_glb.py --same으로 같다 (sha256 동일을 먼저 보고, 다르면 D-32 정규화 비교. 통과 기준을 출력한다)
         check: {type: command, run: "a=\"${TMPDIR:-/tmp}/asset-repro-a\"; b=\"${TMPDIR:-/tmp}/asset-repro-b\"; rm -rf \"$a\" \"$b\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$a\" && blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$b\" && python3 blender/scripts/check_glb.py --same \"$a/selftest.glb\" \"$b/selftest.glb\""}
       - id: A4
         text: check_glb.py --same가 정점 하나를 1 mm 옮긴 GLB와 재질 값 하나를 바꾼 GLB를 다르다고 판정한다 (selftest.py가 두 변형을 만든다)
-        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-same\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$out\" && ! python3 blender/scripts/check_glb.py --same \"$out/selftest.glb\" \"$out/selftest_moved_vertex.glb\" && ! python3 blender/scripts/check_glb.py --same \"$out/selftest.glb\" \"$out/selftest_changed_material.glb\""}
+        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-same\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$out\" && test -f \"$out/selftest_moved_vertex.glb\" && test -f \"$out/selftest_changed_material.glb\" && ! python3 blender/scripts/check_glb.py --same \"$out/selftest.glb\" \"$out/selftest_moved_vertex.glb\" && ! python3 blender/scripts/check_glb.py --same \"$out/selftest.glb\" \"$out/selftest_changed_material.glb\""}
       - id: A5
-        text: blender/exports와 blender/renders에 시험용 파일이 없다
-        check: {type: command, run: "test -z \"$(git status --porcelain blender/exports blender/renders)\""}
+        text: blender/exports와 blender/renders에 시험용 파일이 없고(작업 트리와 commit 모두), Python 캐시가 git에 잡히지 않는다
+        check: {type: command, run: "test -z \"$(git status --porcelain --untracked-files=all blender)\" && ! git ls-files blender/exports blender/renders | grep -q selftest && git check-ignore -q blender/scripts/_lib/__pycache__/contract.cpython-312.pyc"}
       - id: A6
         text: contract.py의 라인 치수 상수가 ASSET_PLAN 2.1절 값이다 (D-31, 상수 이름은 D-43)
         check: {type: command, run: "python3 -c \"import sys; sys.path.insert(0, 'blender/scripts/_lib'); import contract as c; want = {'BELT_WIDTH': 0.30, 'BELT_TOP_HEIGHT': 0.80, 'BELT_LENGTH': 3.0, 'POLISHER_OFFSET': 1.0, 'INSPECT_OFFSET': 2.0, 'CHIP_SIZE': (0.11, 0.08, 0.012)}; got = {k: getattr(c, k, None) for k in want}; got = {k: tuple(v) if isinstance(v, (list, tuple)) else v for k, v in got.items()}; bad = {k: got[k] for k in want if got[k] != want[k]}; print(bad or 'ok'); sys.exit(1 if bad else 0)\""}
@@ -82,7 +84,7 @@ M1 milestone의 `proposed`와 "사람이 리뷰했다" exit criteria는 `00-over
 4. `check_glb.py`: 3.4절 1~9번, `--glb`, `--same`(2절). `--assembly`는 ASSET-4. → A2, A4
 5. 재현성 확인. sha256이 다르면 원인을 PR에 적고 D-32 정규화 비교로 통과시킨다. → A3
 6. ASSET_PLAN 고치기: 머리말 상태(spec 01이 미결 사항을 정함), 2.1절 "초안 값/ASSET-2 리뷰에서 확정" → D-31, 3.5절 사람 승인 → D-32, 5절 공통 사항의 scope·verify 문장 → spec 10 4절(D-05), 8절 미결 → spec 01 3절. → A6, A7
-7. `git status`로 exports·renders가 깨끗한지 확인. → A5
+7. `blender/.gitignore`에 `__pycache__/`를 넣고(`python3`·Blender가 `_lib`를 import하면 생긴다. 무시하지 않으면 `agent.py verify`·`finish`가 untracked 파일로 거부한다. 루트 `.gitignore`는 SRV-1이 만든다), `git status`로 `blender/`가 깨끗한지 확인. → A5
 
 읽을 spec: 01 3절, ASSET_PLAN 2·3·5절, README 5·6절, DECISIONS D-31·D-32·D-43.
 

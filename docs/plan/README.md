@@ -1,6 +1,6 @@
 # Factory Simulator 구현 계획
 
-> 상태: 리뷰 전 초안(2026-09-25). 리뷰 뒤 6절대로 `agent/PLAN.yaml`에 등록한다.
+> 상태: Codex 리뷰 반영(`docs/reviews/plan-codex-1.md`), 이 계획 PR에서 `agent/PLAN.yaml`에 등록했다(2026-09-25, 책임자 채팅 승인 D-02).
 > 읽어야 할 때: task를 시작·실행·merge할 때, 다음 task를 고를 때, 계획을 바꿀 때. 무엇을 만드는지는 `docs/spec/README.md`부터.
 
 ## 1. 읽는 규칙
@@ -9,7 +9,7 @@
 2. 계획 파일은 사람이 읽는 원본이고, `agent/PLAN.yaml`은 도구(`agent.py`)가 실행하는 사본이다. 두 곳의 task 블록(id, milestone, type, title, why, depends_on, scope, acceptance, size, owner)은 같아야 한다.
 3. 다르면 **PLAN.yaml이 이긴다**. 발견한 agent는 작업을 계속하고 PR 본문에 차이를 적는다. 조율 agent가 계획 파일을 PLAN.yaml에 맞게 고친다.
 4. 계획 파일의 단계 개요와 "읽을 spec"은 PLAN.yaml에 없다. `20-plan.md`에서 `SESSION.yaml` steps를 쓸 때 출발점으로 쓴다(8개 이하).
-5. 설계 결정은 `docs/spec/DECISIONS.md` 하나에 둔다. 이 계획의 결정은 D-39~D-47이다.
+5. 설계 결정은 `docs/spec/DECISIONS.md` 하나에 둔다. 이 계획의 결정은 D-39~D-48이다(D-48은 Codex 리뷰 반영).
 
 ## 2. task → 계획 파일 → spec
 
@@ -129,18 +129,19 @@ evidence commit: <SHA> (agent/tasks/<ID>.yaml)
 
 - 시작 전: `HUMAN.md`의 H-1 조건 확인(다음 task에 Docker·Blender·인터넷이 필요한지).
 - merge 조건(D-01): PR에 `agent/tasks/<ID>.yaml`이 `status: done`으로 있고, `Validate Component / validate` CI가 통과했고, PR 본문의 acceptance·verify가 모두 pass다. 병렬이면 4절 절차까지. 그 뒤 main에 merge하고 다음 task를 최신 main에서 띄운다.
+- merge 방식은 merge commit(`gh pr merge <번호> --merge`)이다. squash·rebase는 쓰지 않는다: `agent/tasks/<ID>.yaml`의 `commit`(evidence commit)이 main 이력에 남아야 한다(D-48).
 - block을 받으면: 해제 조건을 해결한다(계획 수정 PR, FIX task 추가, spec 수정 task). 해결되면 `agent/tasks/<ID>.yaml`을 지워 다시 연다.
 - 사람 task: RUN-2 merge 뒤 책임자에게 HUM-1을 요청하고, 결과를 `10-verification.md` 4절대로 기록한다.
 
-### 등록(이 계획의 리뷰 뒤, 한 PR)
+### 등록(완료: 이 계획 PR에 포함)
 
-책임자의 채팅 지시(D-02)를 근거로 조율 agent가 한다. scope는 `agent/PLAN.yaml`, `agent/tasks/BOOT-1.yaml`.
+책임자의 채팅 지시(D-02)를 근거로 조율 agent가 계획과 같은 PR에서 했다. 계획을 다시 등록할 때도 같은 순서다. 바꾼 파일은 `agent/PLAN.yaml`, `agent/tasks/BOOT-1.yaml`.
 
 1. `agent/PLAN.yaml`: M1의 `proposed`를 지우고 exit criteria를 `00-overview.md` 1절 블록으로 바꾼다. M2~M6을 추가한다.
 2. ASSET-1~5를 `01-assets.md`의 블록으로 바꾼다(`proposed` 없음). 이어서 SRV-1~7, WEB-1~3, RUN-1·2, HUM-1·2 블록을 `00-overview.md` 2절 표 순서로 붙인다.
 3. `agent/tasks/BOOT-1.yaml`: `status: verifying`(A3 pending)을 `status: done`으로 바꾼다. `commit`은 그대로, `finished_at` 추가, `checks` 모두 `pass`. 근거는 D-02(책임자의 승인). BOOT-1이 `done`이어야 ASSET-1·SRV-1이 시작된다.
 4. `python3 agent/core/tools/validate.py --remote`와 `python3 agent/core/tools/agent.py next`(ASSET-1이 나와야 한다).
-5. PR 본문에 근거(D-02, D-03, 이 계획 PR)를 적는다.
+5. PR 본문에 근거(D-02, D-03, 이 계획 PR)를 적는다. PR merge 뒤 `agent.py next`가 첫 task를 고른다.
 
 ## 7. 계획 바꾸기
 

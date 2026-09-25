@@ -31,8 +31,8 @@
         text: payloads.sensor/product/status/offline이 A-03·A-06·A-12 예시와 필드·형식이 같고, parse_control이 A-11의 정상·오류 입력마다 올바른 결과와 error 코드(retained_ignored 포함)를 낸다 (10 3.4절 단위)
         check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_mqtt_payloads.py server/tests/test_mqtt_payloads.py::test_parse_control_cases"}
       - id: A2
-        text: Docker Mosquitto에 붙은 앱이 3초 동안 센서 30 ± 3개(각 1,000샘플, JSON 40 KB 미만)를 발행하고, 새 구독자가 retained Line Status(online true)를 받는다 (C-02)
-        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_mqtt_broker.py::test_sensor_rate_and_size server/tests/test_mqtt_broker.py::test_retained_status_online"}
+        text: Docker Mosquitto에 붙은 앱이 3초 동안 센서 30 ± 3개(각 1,000샘플, JSON 40 KB 미만, seq 연속, timestamp 100 ms 간격)를 발행하고, 새 구독자가 retained Line Status(online true)를 받으며, 상태 변화 없이 4초 동안 Line Status를 1초 ± 0.3초 간격으로 3개 이상 받는다 (C-02, D-48)
+        check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_mqtt_broker.py::test_sensor_rate_and_size server/tests/test_mqtt_broker.py::test_retained_status_online server/tests/test_mqtt_broker.py::test_status_published_every_second"}
       - id: A3
         text: STOP 발행 뒤 0.5초 안에 Line Status가 STOPPED, motor_rpm 0, last_command.result APPLIED, 같은 command_id다. START → RUNNING, 같은 명령 반복 → NO_CHANGE (C-05)
         check: {type: command, run: "make venv >/dev/null && server/.venv/bin/python -m pytest -q server/tests/test_mqtt_broker.py::test_stop_applied_within_half_second server/tests/test_mqtt_broker.py::test_start_and_repeat"}
