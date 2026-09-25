@@ -1,0 +1,10 @@
+[project]
+name = "factory-simulator"
+version = "0.1.0"
+description = "Smart Factory 가상 공장 시뮬레이터 server"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["docker: Docker로 Mosquitto를 띄우는 연동 테스트"]

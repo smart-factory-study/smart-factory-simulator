@@ -1,0 +1,25 @@
+# 모든 설정 키의 기본값 (docs/spec/09-runtime.md 1절).
+# 절마다 기본값과 의미의 원본 문서가 다르다. 키를 추가하면 원본 문서의 표와 이 파일을 같은 PR에서 고친다.
+# 상대 경로는 이 파일이 있는 폴더(config/)의 상위 폴더, 즉 저장소 루트 기준이다.
+
+# 원본: 09-runtime.md 1절
+seed: 20260925
+
+# 원본: 09-runtime.md 2절
+http:
+  host: 0.0.0.0
+  port: 8000
+
+# 연결 값 원본: 09-runtime.md 2절. 나머지는 05-mqtt.md 1절(SRV-6이 추가)
+mqtt:
+  url: mqtt://localhost:1883
+
+# 원본: 09-runtime.md 2절
+paths:
+  image_root: ./data
+  web_dist: ./web/dist
+  models_dir: ./blender/exports
+
+# 원본: 09-runtime.md 2절
+logging:
+  level: INFO
