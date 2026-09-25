@@ -82,7 +82,8 @@ Component는 **맥북 브라우저에서 실행되는 `web`**과 **컨테이너 
 ```
 
 - 칩은 투입부에서 2초마다 하나씩 컨베이어에 올라간다.
-- 연마·세정 장비를 지나는 동안 불량이 정해진다. 불량 여부는 투입 시 server가 추첨하지만, 결함은 장비를 통과한 뒤에만 보이게 그린다. 시연에서 인과가 눈에 보이도록 하기 위해서다.
+- 불량 여부와 결함은 **투입 시점의 severity**로 server가 정한다. 결함을 장비 통과 뒤에만 보이게 그리는 것은 표현일 뿐이며, 시연에서 인과가 눈에 보이도록 하기 위해서다.
+- 그래서 Fault Level을 바꾼 직후 이미 컨베이어에 있는 칩은 이전 severity로 만들어진다. 투입부터 장비까지의 이동 시간만큼 반영이 늦으며, 시연에서는 이를 허용한다.
 - 검사 카메라 위치에서 칩 윗면을 캡처한다. 한 이미지에 칩 하나를 담는다.
 - 장비는 가동 중에 회전하고, 진동이 클수록 흔들림을 크게 그린다. 정지하면 회전과 컨베이어가 멈춘다.
 
@@ -124,16 +125,19 @@ Component는 **맥북 브라우저에서 실행되는 `web`**과 **컨테이너 
 | `severity` | 0~1 | `fault_level`에서 파생 (4.3절) |
 | `product_seq` | 마지막으로 발급한 제품 번호 | Product Scheduler |
 | `motor_rpm` | 설정값 또는 0 | `conveyor`에서 파생 |
-| `renderer` | 연결된 브라우저 세션 또는 없음 | WebSocket 연결 |
+| `in_flight` | 발급했지만 아직 저장되지 않은 제품 목록 (`product_id` → 발급 시각, 불량 정보) | Product Scheduler가 추가, 이미지 저장·만료·렌더러 교체 때 제거 |
+| `renderer` | 현재 렌더러의 세션 ID 또는 없음 | WebSocket 연결 |
 | `renderer_visible` | 브라우저 탭이 화면에 보이는지 | `web`의 `visibility` 메시지 |
 
 상태 전이 규칙:
 
 - `STOPPED`에서는 칩을 새로 투입하지 않고, 이동 중인 칩은 제자리에 멈춘다. `RUNNING`이 되면 이어서 움직인다.
 - 브라우저가 연결되지 않았거나 탭이 숨겨진(`renderer_visible = false`) 동안에는 칩을 투입하지 않는다. 이미지 없는 `product_id`가 발급되지 않게 하기 위해서다. 진동 생성은 브라우저 상태와 무관하게 계속한다.
-- 탭이 숨겨지거나 창이 최소화·가려지면 Chrome과 Safari 모두 `requestAnimationFrame`을 멈춘다. WebSocket을 열어 두어도 예외가 아니다. 그래서 숨김 상태에서는 칩 이동과 캡처가 멈추므로, server는 투입을 멈추고 이미 발급한 제품의 업로드 제한 시간도 멈춘다. 다시 보이면 이어서 진행한다.
+- 탭이 숨겨지거나 창이 최소화·가려지면 Chrome과 Safari 모두 `requestAnimationFrame`을 멈춘다. WebSocket을 열어 두어도 예외가 아니다. 그래서 숨김 상태에서는 칩 이동과 캡처가 멈추므로 server는 투입을 멈춘다. 다시 보이면 투입을 재개한다. 업로드 제한 시간은 멈추지 않는다. 대신 넉넉한 고정값(기본 60초)으로 두어, 짧은 숨김에서는 이동 중이던 칩이 이어서 처리되고 긴 숨김에서는 만료된다.
 - 운영 규칙: 시연 중에는 시뮬레이션 탭을 앞에 띄워 둔다. 숨김 감지는 `blur`가 아니라 `document.visibilityState`로 한다. 창이 다른 창에 완전히 가려졌을 때 `hidden`으로 보고되는지는 시연용 맥북에서 확인한다.
-- 동시 접속은 고려하지 않는다. 마지막으로 연결한 세션을 렌더러로 쓴다.
+- 동시 접속은 고려하지 않는다. 연결마다 세션 ID를 붙이고, 마지막으로 연결한 세션을 렌더러로 쓴다.
+- 연결이 끊기면 그 세션이 현재 렌더러일 때만 렌더러를 비운다. 새로고침할 때 이전 연결이 새 연결보다 늦게 끊겨도 새 렌더러가 지워지지 않게 하기 위해서다.
+- 렌더러가 바뀌거나 없어지면 `in_flight`의 제품을 모두 버린다(Product Created 없음). 새 브라우저는 빈 컨베이어에서 시작한다.
 - 상태가 바뀌면 즉시, 그리고 설정 주기(기본 1초)마다 Line Status를 발행한다. Dashboard 5초 갱신 요건(Shared 2절)보다 짧게 유지한다.
 
 ## 6. 주요 흐름
@@ -150,6 +154,7 @@ MQTT Adapter ── publish ──▶ Sensor Vibration topic
 
 - 온도: 진동 심각도와 운전 시간에 따라 천천히 수렴하는 1차 지연 모델.
 - 샘플 시계: 시작 시각(UTC)에 샘플 번호 / fs를 더해 계산한다. 샘플마다 벽시계를 읽지 않으므로 간격이 일정하다.
+- 생성 주기: `sleep(chunk_period)`를 반복하지 않고, monotonic clock 기준 `시작 시각 + k × chunk_period`를 k번째 chunk의 목표 시각으로 삼아 기다린다. 반복마다 조금씩 늦는 지연이 쌓이면 샘플 시계가 벽시계보다 뒤처져 제품 timestamp와 어긋나기 때문이다(1 ms씩이면 5분에 약 3초). 목표 시각을 이미 넘겼으면 기다리지 않고 바로 다음 chunk를 만든다.
 - 재현성: 난수 seed를 설정으로 받는다.
 - 샘플링 레이트, 정지 시 동작, Payload 단위(샘플 1건 vs 배열)는 Shared 계약이 정한다 (12절 O1, O2, O5).
 - 계약 제안값 (O1): 샘플링 10 kHz, 0.1초마다 chunk 발행(축당 1,000샘플), JSON 숫자 배열. 메시지 약 28 KB, 초당 10개(약 275 KB/s)다. Mosquitto 2.1의 기본 `max_packet_size` 2 MB보다 훨씬 작다.
@@ -163,23 +168,27 @@ MQTT Adapter ── publish ──▶ Sensor Vibration topic
 Product Scheduler                web (브라우저)                   server
 ───────────────────────────────  ──────────────────────────────  ──────────────────────────────
 1. 2초마다 product_id 발급
+   in_flight에 추가
    불량 추첨 p(s) (4.3절)
    결함 유형·위치·크기와
    렌더 파라미터(seed) 결정
 2. ── product.spawn ────────────▶ 3. 칩 투입·이동
                                      장비 통과 후 결함 표시
-                                  4. 검사 위치 도달 시 product.captured 전송
+                                  4. 검사 위치 도달 시
                                      검사 카메라로 offscreen 렌더 → JPEG
-                                  5. POST /api/products/{id}/image ──▶ 6. 요청이 발급한 id와 일치하는지 확인
+                                  5. POST /api/products/{id}/image ──▶ 6. 수신 시각을 제품 timestamp로 기록
+                                                                         id가 in_flight에 있는지 확인
                                                                       7. products/.P-….jpg.tmp 기록 → rename
                                                                       8. Ground Truth 기록 (6.4절)
                                                                       9. Product Created 발행
                                                                          {product_id, timestamp, image_path}
+                                                                         in_flight에서 제거
                                   10. 최근 제품 이미지 표시 ◀── state
 ```
 
-- 제품 이벤트의 `timestamp`는 **server가 `product.captured` 메시지를 받은 시각**으로 한다. 브라우저 시계를 쓰지 않고 시계를 server 하나로 통일하기 위해서다. 캡처와 수신 사이의 지연은 무시한다. 업로드 완료 시각은 쓰지 않는다(인코딩·전송 시간이 섞인다).
-- 업로드가 설정 시간 안에 오지 않으면 그 제품은 Product Created를 발행하지 않고 로그만 남긴다(Shared 12절, 재시도 없음).
+- 제품 이벤트의 `timestamp`는 **server가 이미지 POST를 받은 시각**으로 한다. 브라우저 시계를 쓰지 않고 시계를 server 하나로 통일하기 위해서다. 캡처부터 수신까지의 인코딩·전송 지연(수십 ms)은 무시한다.
+- 캡처 알림을 WebSocket으로 따로 보내지 않는다. WebSocket과 HTTP는 서로 다른 연결이라 도착 순서가 보장되지 않기 때문이다. 이미지 POST 하나가 캡처 이벤트다.
+- `in_flight`에 들어간 뒤 제한 시간(기본 60초) 안에 업로드가 오지 않으면 목록에서 지우고 Product Created를 발행하지 않는다. 로그만 남긴다(Shared 12절, 재시도 없음). `in_flight`에 없는 id의 업로드는 거부한다.
 - `image_path`는 Image Storage 루트 기준 상대 경로다. 루트는 `IMAGE_ROOT` 설정으로 받는다.
 - 저장 구현 규칙:
   - 임시 파일은 최종 파일과 **같은 디렉터리**에 점으로 시작하는 이름(`.P-….jpg.tmp`)으로 만든다. 다른 마운트로의 rename은 실패(EXDEV)하고, 점 이름은 `*.jpg` 조회에 걸리지 않는다.
@@ -202,9 +211,9 @@ Conveyor Control topic ──▶ MQTT Adapter ──▶ LineState.conveyor = STO
 
 ### 6.4 Ground Truth
 
-- 제품별 실제 불량 여부·유형·결함 위치와 크기, 발생 시점의 `fault_level`과 `severity`는 server의 Ground Truth Recorder만 기록한다.
+- 제품별 실제 불량 여부·유형·결함 위치와 크기, 불량을 정한 투입 시각과 그때의 `fault_level`·`severity`는 server의 Ground Truth Recorder만 기록한다.
 - Product Created Payload와 `products/` 파일명에는 넣지 않는다(Shared 8절).
-- Sensor Vibration Payload의 `fault_level` 포함 여부는 Shared 4.1·5.2절과 8절이 서로 긴장 관계에 있다. 계약에서 정한 대로 따른다 (12절 O2).
+- Sensor Vibration Payload의 `fault_level`: 현재 Shared 계약(4.1절 최소 데이터, 5.2절)은 센서 데이터에 `fault_level`을 포함한다. 그런데 이 Topic은 PdM이 구독하고, Shared 8절은 Vision 예시에서 추론 입력 메시지에 정답을 싣는 것 자체를 금지로 보여 준다. 그래서 둘은 긴장 관계다. 12절 O2의 제안은 Shared 4.1·5.2절을 고쳐야 하며, **고치기 전까지는 현재 계약대로 `fault_level`을 포함해 발행한다.**
 - 기록 위치와 형식은 미정이다 (12절 O4).
 
 ## 7. Component 내부 인터페이스 (web ↔ server)
@@ -215,11 +224,10 @@ Shared 계약이 아니다. 이 저장소 안에서만 쓰며 web과 server를 �
 
 | 방향 | 메시지 | 내용 |
 |---|---|---|
-| server → web | `hello` | 실행 모드, 렌더 설정 |
+| server → web | `hello` | 세션 ID, 실행 모드, 렌더 설정 |
 | server → web | `state` | `LineState` 스냅샷과 최근 제품 이미지 경로. 변경 시마다 |
 | server → web | `product.spawn` | `product_id`, 렌더 파라미터(결함 유형·위치·크기, randomization seed) |
 | web → server | `fault_level.set` | 0~10 정수. server가 범위를 확인한다 |
-| web → server | `product.captured` | `product_id`. server가 이 시점을 제품 timestamp로 쓴다 |
 | web → server | `visibility` | `visible` 또는 `hidden`. 연결 직후와 `visibilitychange` 때 보낸다 |
 
 `product.spawn`의 결함 정보는 렌더링에 필요한 값이며 Component 밖으로 나가지 않는다.
@@ -229,7 +237,7 @@ Shared 계약이 아니다. 이 저장소 안에서만 쓰며 web과 server를 �
 | 경로 | 용도 |
 |---|---|
 | `GET /` | 빌드된 web 정적 파일 |
-| `POST /api/products/{product_id}/image` | 브라우저가 캡처한 JPEG 업로드 |
+| `POST /api/products/{product_id}/image` | 브라우저가 캡처한 JPEG 업로드. 수신 시각이 제품 timestamp다 |
 | `GET /api/products/{product_id}/image` | 시연 화면의 제품 이미지 표시 |
 | `GET /api/state`, `PUT /api/fault-level` | 브라우저 UI 없이 상태 조회·조작 (스크립트, 디버깅) |
 | `GET /healthz` | 컨테이너 기동 확인 |
@@ -278,7 +286,7 @@ factory-simulator/
 │  │  └─ datasets/               # dataset-pdm 생성기
 │  ├─ tests/
 │  └─ pyproject.toml
-├─ config/config.example.yaml    # 설정 예시 (실제 값은 commit하지 않음)
+├─ config/default.yaml           # 검증한 시연 기본값 (비밀값이 없으므로 그대로 commit)
 ├─ .env.example
 └─ Dockerfile                    # web 빌드 후 server 이미지에 포함
 ```
@@ -301,19 +309,21 @@ factory-simulator/
 
 ### 설정 (Shared 14절, CONVENTIONS)
 
-코드에 두지 않고 `config.yaml`과 환경 변수로 받는다: MQTT Broker URL, Topic 이름, `IMAGE_ROOT`, HTTP 포트, sampling rate, chunk 주기, motor RPM, 베어링 형상, 결함 성분 진폭 곡선, 불량 확률 계수, 불량 유형 비율, 생산 주기(기본 2초), Randomization 강도, 업로드 제한 시간, Line Status 주기, 난수 seed, `sensor_id`.
+코드에 두지 않고 설정 파일과 환경 변수로 받는다. 검증한 시연 기본값은 `config/default.yaml`에 commit해 별도 준비 없이 실행되게 하고, 환경마다 다른 값(Broker URL, `IMAGE_ROOT`, 포트)만 환경 변수로 덮어쓴다. 대상: MQTT Broker URL, Topic 이름, `IMAGE_ROOT`, HTTP 포트, sampling rate, chunk 주기, motor RPM, 베어링 형상, 결함 성분 진폭 곡선, 불량 확률 계수, 불량 유형 비율, 생산 주기(기본 2초), Randomization 강도, 업로드 제한 시간, Line Status 주기, 난수 seed, `sensor_id`.
 
 ### 검증 전략
 
 | 대상 | 방법 |
 |---|---|
 | 진동 생성 | 알려진 입력에서 기대 주파수(1X, 2X, BPFO)에 성분이 있는지 테스트한다. 테스트 안에서만 numpy FFT를 쓰며 런타임 분석 기능이 아니다 |
-| 불량 확률 | 고정 seed에서 Fault Level이 오를수록 불량률이 단조 증가하고, 4.3절 표의 값 근처인지 확인한다 |
+| 불량 확률 | 추첨 결과가 아니라 함수를 테스트한다. `A(f)`, `s`, `p(s)`가 4.3절 식·표의 값과 일치하고 Fault Level에 대해 단조 증가하는지 확인한다 |
 | 이미지 저장 | 최종 경로에 불완전한 파일이 나타나지 않는지, 발행이 rename 뒤인지 확인한다 |
 | Payload | ID 형식(`^P-[0-9]{8}$`), timestamp 형식, Product Created에 Ground Truth 필드가 없는지 확인한다 |
 | 제어 | STOP 수신 후 칩 투입 중지, `motor_rpm` 0, Line Status 발행 |
-| 생산 속도 | 가동 5분 동안 Product Created가 약 150건 발행되는지 확인한다 |
-| 탭 숨김 | `visibility: hidden` 수신 시 투입이 멈추고 업로드 제한 시간이 흐르지 않는지 테스트한다. 실제 브라우저 동작은 맥북에서 탭 전환·최소화·창 가림으로 수동 확인한다 |
+| 생산 속도 | 가동 5분 동안 투입이 150건인지 확인한다. Product Created는 이동 시간만큼 늦게 발행되므로, 투입을 멈춘 뒤 컨베이어 위 칩이 모두 처리되면 150건인지 확인한다 |
+| 탭 숨김 | `visibility: hidden` 수신 시 투입이 멈추고 `visible`에서 재개되는지 테스트한다. 실제 브라우저 동작은 맥북에서 탭 전환·최소화·창 가림으로 수동 확인한다 |
+| 렌더러 교체 | 이전 세션의 끊김이 새 렌더러를 지우지 않는지, 교체 시 `in_flight`가 비워지는지, 만료된 id의 업로드가 거부되는지 테스트한다 |
+| 샘플 시계 | 5분 가동 뒤 마지막 chunk의 timestamp와 벽시계 차이가 chunk 주기 이내인지 확인한다 |
 | web | 타입 검사, 빌드, 순수 로직 단위 테스트. 페이지 로드와 캡처 업로드는 맥북 브라우저에서 수동으로 확인한다 |
 
 실제로 실행해 본 명령만 `agent/config.yaml`의 `verify`에 올린다.
@@ -325,7 +335,7 @@ factory-simulator/
 | ID | 질문 | 반영 위치 | 초안의 가정·제안 |
 |---|---|---|---|
 | O1 | Sensor Vibration Payload가 샘플 1건인지 배열(chunk)인지, 샘플링 레이트는 얼마인지. BPFO/BPFI를 보려면 kHz 샘플링이 필요해 샘플당 메시지는 비현실적이다 | Shared (INTERFACES) | 10 kHz, 0.1초 chunk, JSON 배열: `timestamp`(첫 샘플), `sample_rate`, `vibration_x/y/z[]`, `temperature`. PdM은 chunk를 모아 1초 윈도우로 분석 (6.1절) |
-| O2 | 센서 Payload에 `fault_level`을 넣는지. PdM이 같은 Topic을 구독하므로 8절과 충돌한다 | Shared | Sensor Topic에서 빼고 Line Status에만 싣는다. TSDB 적재에 필요하면 Operations가 Line Status와 결합 |
+| O2 | 센서 Payload에 `fault_level`을 넣는지. PdM이 같은 Topic을 구독하므로 8절과 충돌한다 | Shared | Sensor Topic에서 빼고 Line Status에만 싣는다. TSDB 적재에 필요하면 Operations가 Line Status와 결합. Shared 4.1·5.2절 변경이 필요하며, 변경 전까지는 현재 계약대로 포함한다 (6.4절) |
 | O3 | `product_id` 유일성 범위와 재기동 시 순번. 순번이 초기화되면 rename이 기존 이미지를 덮어쓴다 | Shared (CONVENTIONS) + 이 Component | 기동 시 `products/`의 최대 번호 다음부터 발급 |
 | O4 | runtime Ground Truth의 기록 위치와 형식 | Shared (ARCHITECTURE 5.4, INTERFACES) | O12로 `evaluation/`을 이 Component가 쓰지 않게 되므로, Image Storage에 `ground_truth/` 디렉터리를 새로 두고 JSON Lines로 기록. 평가에만 사용 |
 | O5 | Conveyor 정지 시 진동 발행을 멈추는지, 저진폭 노이즈를 계속 보내는지 | Shared | 모터 정지 상태의 노이즈를 계속 발행 |
@@ -334,7 +344,6 @@ factory-simulator/
 | O10 | PdM 학습 진동 데이터의 파일 형식과 저장 위치. Shared 5.4절 Image Storage에는 진동 데이터 디렉터리가 없다 | Shared (ARCHITECTURE 5.4, INTERFACES) | 미정 |
 | O11 | PdM Inference 100 ms 이내(Shared 2절)를 어느 시점부터 재는지. 메시지 수신부터면 윈도우 길이와 무관하고, 샘플 생성부터면 chunk 주기가 예산을 차지한다 | Shared (ARCHITECTURE 2절, INTERFACES) | 메시지 수신부터 결과 발행까지 |
 | O12 | Vision 학습·평가 이미지를 이 Component가 만들지 않기로 했다. Shared ARCHITECTURE 4.1 Vision Dataset Generation과 INTERFACES Image Reference의 `training/`·`evaluation/` 기록 주체를 고쳐야 한다 | Shared (ARCHITECTURE 4.1, 17절, INTERFACES) | 학습 데이터 출처는 Vision이 정한다 |
-
 | O13 | `integration`의 Shared Infrastructure 정의에 반영할 조건 | `integration` | Image Storage는 일반 named volume(호스트 bind 금지). Mosquitto는 2.1.x로 버전을 고정한다(2.1부터 `max_packet_size` 기본 2 MB, 넘으면 연결이 끊긴다) |
 
 O6(학습 이미지 라벨 형식)과 O9(headless 브라우저 구동 위치)는 Vision 학습 이미지를 만들지 않고 headless를 쓰지 않기로 하면서 없앴다.
