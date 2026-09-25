@@ -18,7 +18,8 @@ steps:
   note: --assembly는 ASSET-4 범위라 넣지 않았다. 정규화 비교는 노드 순서·재질 순서·JSON 공백을 바꾼 GLB로 통과(rule normalized)를 따로 확인했다
 - do: 재현성 확인. sha256이 다르면 원인을 조사해 note와 PR에 적는다
   check: A3
-  done: false
+  done: true
+  note: 두 번 실행한 selftest.glb와 변형 세 개 모두 sha256이 같다(rule sha256, 7dfaed50…). 정규화 비교가 필요하지 않았다
 - do: 'ASSET_PLAN 고치기: 머리말 상태, 2.1절 D-31, 3.5절 D-32, 5절 scope·verify 문장(D-05), 8절 미결 → spec 01 3절'
   check: A6, A7
   done: false
@@ -27,4 +28,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 5: selftest 두 번 실행해 --same 재현성 확인(A3)'
+next_action: 'step 6: blender/docs/ASSET_PLAN.md를 D-05·D-31·D-32에 맞게 고친다'
