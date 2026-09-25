@@ -1,5 +1,5 @@
 task: ASSET-2
-phase: execute
+phase: verify
 base_commit: 23c34a027162c6d17874f9f3372c2b244720ce3a
 started_at: '2026-09-25T13:43:06Z'
 steps:
@@ -33,6 +33,92 @@ steps:
   done: true
   note: ASSET_PLAN 3.2절에 join() 추가, contract.py ROLLER_RADIUS 주석을 확정으로 고쳤다(값 그대로).
     selftest A1·A2 다시 통과
+- do: render_preview가 PNG에 날짜·렌더 시간 메타데이터를 넣지 않게 한다(verify의 A1 재실행이 commit한 PNG를 바꿔
+    finish가 거부되던 문제)
+  check: conveyor.py 두 번 실행한 PNG sha256이 같고 git status가 깨끗하다
+  done: true
+  note: 첫 verify 뒤 renders/conveyor.png의 tEXt Date·RenderTime만 달라졌다. use_stamp_* 를
+    모두 끄고 두 번 실행해 sha256이 같음을 확인
 attempts: {}
-evidence: {}
-next_action: agent.py verify
+evidence:
+  A1:
+    result: pass
+    commit: ea5542d442f8be7e90767f6f1e48efe818fed899
+    output: '22:48:36 | INFO: Extracting primitive: roller_05
+
+      22:48:36 | INFO: Primitives created: 2
+
+      22:48:36 | INFO: Extracting primitive: roller_06
+
+      22:48:36 | INFO: Primitives created: 2
+
+      22:48:36 | INFO: Extracting primitive: roller_07
+
+      22:48:36 | INFO: Primitives created: 2
+
+      22:48:36 | INFO: Extracting primitive: roller_08
+
+      22:48:36 | INFO: Primitives created: 2
+
+      22:48:36 | INFO: Extracting primitive: roller_09
+
+      22:48:36 | INFO: Primitives created: 2
+
+      22:48:36 | INFO: Extracting primitive: roller_10
+
+      22:48:36 | INFO: Primitives created: 2
+
+      22:48:36 | INFO: Finished glTF 2.0 export in 0.02188587188720703 s
+
+      00:02.495  render           | Saved: ''/private/tmp/claude-502/-Users-admin-Desktop-main-projects-smart-factory-factory-simulator/57af965a-b84d-4376-ad58-21d41528ae3c/scratchpad/wt-asset/blender/renders/conveyor.png''
+
+
+      conveyor: wrote /private/tmp/claude-502/-Users-admin-Desktop-main-projects-smart-factory-factory-simulator/57af965a-b84d-4376-ad58-21d41528ae3c/scratchpad/wt-asset/blender/exports/conveyor.glb
+
+      conveyor: wrote /private/tmp/claude-502/-Users-admin-Desktop-main-projects-smart-factory-factory-simulator/57af965a-b84d-4376-ad58-21d41528ae3c/scratchpad/wt-asset/blender/renders/conveyor.png
+
+      Blender 5.2.2 LTS (hash d13f752e3b9c built 2026-09-15 01:49:19)
+
+
+      Blender quit'
+  A2:
+    result: pass
+    commit: ea5542d442f8be7e90767f6f1e48efe818fed899
+    output: "      \"baseColorFactor\": [\n        0.323143,\n        0.3564,\n  \
+      \      0.371238,\n        1\n      ],\n      \"metallicFactor\": 0.8,\n    \
+      \  \"roughnessFactor\": 0.3\n    }\n  ]\n}\nPASS 1. size\nPASS 2. nodes\nPASS\
+      \ 3. transforms\nPASS 4. anchors\nPASS 5. floor_center\nPASS 6. rotation_axes\n\
+      PASS 7. triangles\nPASS 8. materials\nPASS: conveyor (/private/tmp/claude-502/-Users-admin-Desktop-main-projects-smart-factory-factory-simulator/57af965a-b84d-4376-ad58-21d41528ae3c/scratchpad/wt-asset/blender/exports/conveyor.glb)"
+  A3:
+    result: pass
+    commit: ea5542d442f8be7e90767f6f1e48efe818fed899
+    output: "conveyor: wrote /private/var/folders/mz/yqpg6n4s5xg7167gtfltvv5h0000gp/T/asset-conveyor/conveyor.png\n\
+      Blender 5.2.2 LTS (hash d13f752e3b9c built 2026-09-15 01:49:19)\n\nBlender quit\n\
+      {\n  \"same\": true,\n  \"rule\": \"sha256\",\n  \"a\": {\n    \"glb\": \"/var/folders/mz/yqpg6n4s5xg7167gtfltvv5h0000gp/T/asset-conveyor/conveyor.glb\"\
+      ,\n    \"sha256\": \"67aed922afa5a03e2d04754765645fdc6a6c26e556bcb43e94358983524a003c\"\
+      ,\n    \"file_size\": 116380\n  },\n  \"b\": {\n    \"glb\": \"blender/exports/conveyor.glb\"\
+      ,\n    \"sha256\": \"67aed922afa5a03e2d04754765645fdc6a6c26e556bcb43e94358983524a003c\"\
+      ,\n    \"file_size\": 116380\n  },\n  \"differences\": []\n}\nSAME (sha256):\
+      \ /var/folders/mz/yqpg6n4s5xg7167gtfltvv5h0000gp/T/asset-conveyor/conveyor.glb\
+      \ == blender/exports/conveyor.glb"
+  A4:
+    result: pass
+    commit: ea5542d442f8be7e90767f6f1e48efe818fed899
+    output: ok
+  verify:agent-files:
+    result: pass
+    commit: ea5542d442f8be7e90767f6f1e48efe818fed899
+    output: 'Component validation passed (agent/core not compared with Shared: use
+      --remote; Issue order not checked: Shared not connected or --remote not given)'
+  verify:server-unit:
+    result: pass
+    commit: ea5542d442f8be7e90767f6f1e48efe818fed899
+    output: "server/.venv/bin/python -m pytest -q -m \"not docker\" server/tests\n\
+      .......................................                                  [100%]\n\
+      =============================== warnings summary ===============================\n\
+      server/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1\n  /private/tmp/claude-502/-Users-admin-Desktop-main-projects-smart-factory-factory-simulator/57af965a-b84d-4376-ad58-21d41528ae3c/scratchpad/wt-asset/server/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1:\
+      \ StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is\
+      \ deprecated; install `httpx2` instead.\n    from starlette.testclient import\
+      \ TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n\
+      39 passed, 1 warning in 0.20s"
+next_action: agent.py verify 다시

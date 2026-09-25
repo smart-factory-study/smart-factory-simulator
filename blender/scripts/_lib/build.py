@@ -237,6 +237,10 @@ def render_preview(name, out=None):
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.render.image_settings.compression = 90
+    # PNG 메타데이터(날짜, 렌더 시간 등)를 넣지 않는다. 넣으면 같은 모델도 실행마다 파일이 달라진다.
+    for attr in dir(scene.render):
+        if attr.startswith("use_stamp"):
+            setattr(scene.render, attr, False)
     scene.render.filepath = str(path)
     try:
         bpy.ops.render.render(write_still=True)
