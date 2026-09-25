@@ -21,7 +21,8 @@ steps:
   done: true
 - do: chunk 생성 성능 테스트, 필요하면 벡터화
   check: A4
-  done: false
+  done: true
+  note: 벡터화 추가 없이 평균 약 0.4 ms(맥북, f=10)
 - do: mqtt/payloads.sensor(순수 함수)와 vibration/loop.py(절대 목표 시각, 스냅숏, max_gap_s 건너뜀),
     루프 테스트
   check: A5, A6
@@ -31,4 +32,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 5: 성능 테스트'
+next_action: 'step 6: payloads.sensor와 vibration/loop.py'

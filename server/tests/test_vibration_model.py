@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import numpy as np
 import pytest
 
@@ -259,3 +261,18 @@ def test_bpfo_envelope_increases_with_fault_level(level_signals, params):
     assert all(a < b for a, b in zip(peaks, peaks[1:], strict=False)), peaks
     assert results[10][1] >= 10.0, results[10]
     assert results[0][1] < 3.0, results[0]
+
+
+# ---- 성능 ----------------------------------------------------------------------------------
+
+
+def test_chunk_generation_under_5ms(params):
+    model = VibrationModel(params, SEED)
+    s = severity(10, params.severity_exponent)  # 임펄스가 가장 많은 경우
+    model.generate(0, N, RPM, s)  # 첫 호출(import·캐시)을 빼고 잰다
+    started = time.perf_counter()
+    for k in range(1, 101):
+        chunk = model.generate(k * N, N, RPM, s)
+    average_ms = (time.perf_counter() - started) / 100 * 1000
+    assert chunk.shape == (N, 3)
+    assert average_ms <= 5.0, f"chunk 평균 {average_ms:.3f} ms"
