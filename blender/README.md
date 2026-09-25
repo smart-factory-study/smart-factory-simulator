@@ -48,10 +48,10 @@ blender/
 
 | 모델 | 스크립트 | 상태 | 비고 |
 |---|---|---|---|
-| conveyor | `scripts/conveyor.py` | 미착수 | 벨트, 롤러, 프레임, 다리 |
+| conveyor | `scripts/conveyor.py` | 완료(ASSET-2) | 벨트, 롤러 11개(끝면 표시 막대), 프레임, 다리. 라인 좌표의 기준점(`belt_*`, `inspect_point`, `mount_*`) |
 | polisher | `scripts/polisher.py` | 미착수 | 연마·세정 장비. 회전 헤드를 별도 노드로 둔다 |
 | inspection_camera | `scripts/inspection_camera.py` | 미착수 | 외형만. 캡처 카메라는 web 코드가 같은 위치에 둔다 |
-| feeder, outlet | 미정 | 미착수 | 투입·배출부. 단순하면 코드로 만든다 |
+| feeder, outlet | `scripts/conveyor.py` | 완료(ASSET-2) | 투입·배출부. 컨베이어 스크립트 안의 `feeder`, `outlet` 메시다(ASSET_PLAN 4절 D2) |
 
 ## 5. 모델링 규칙
 

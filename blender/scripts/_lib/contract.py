@@ -26,7 +26,7 @@ POLISHER_X = BELT_START_X + POLISHER_OFFSET
 INSPECT_X = BELT_START_X + INSPECT_OFFSET
 
 # 롤러 반지름(벨트 두께 포함, 롤러 축에서 벨트 윗면까지). web은 belt_start.y - roller.y로 읽는다.
-# 모델 형상 값이라 ASSET-2가 컨베이어를 만들며 조정한다.
+# 모델 형상 값이라 ASSET-2가 컨베이어와 함께 정했다: 롤러 0.034 m + 벨트 두께 0.006 m (conveyor.py).
 ROLLER_RADIUS = 0.04
 
 # capture_origin 목표 높이: 칩 윗면 위 약 0.30 m (D-44). 허용 범위는 0.20~0.45 m.
