@@ -36,7 +36,7 @@
 | Vision 학습 이미지 | 생성하지 않는다. Shared 4.1 Vision Dataset Generation과 다르므로 Shared 반영이 필요하다 (12절 O12) |
 | 렌더링 환경 | 맥북의 일반 브라우저만 쓴다. headless 브라우저와 브라우저 자동화(Playwright 등)는 쓰지 않는다 |
 | 실행 환경 | Docker Compose로 로컬 실행. 맥북 브라우저에서 바로 시뮬레이션을 본다 |
-| 3D 에셋 | 외부 에셋 없이 직접 모델링한다 |
+| 3D 에셋 | 외부 에셋 없이 직접 모델링한다. 형상이 고정된 장비(컨베이어, 연마·세정 장비, 검사 카메라 하우징)는 Blender bpy 스크립트로 만들어 glTF(`.glb`)로 내보낸다. 결함·칩 마킹·애니메이션은 web 코드로 그린다. 절차는 `blender/README.md` |
 | 동시 접속 | 고려하지 않는다 |
 | 백엔드 프레임워크 | FastAPI |
 | 이미지 저장 백엔드 | Python 진동 생성기와 같은 프로세스 (`docs/COMPONENT.md`) |
@@ -263,7 +263,7 @@ task `scope` glob의 기준이 된다. 확정되면 `docs/COMPONENT.md` 구조 �
 factory-simulator/
 ├─ web/                          # Three.js 프론트엔드 (Vite + TypeScript)
 │  ├─ src/
-│  │  ├─ scene/                  # 라인, 컨베이어, 연마·세정 장비, 칩 메시와 애니메이션 (직접 모델링)
+│  │  ├─ scene/                  # 장비 .glb 로드와 배치, 칩 메시(코드), 애니메이션
 │  │  ├─ defects/                # scratch, dent, contamination 렌더링
 │  │  ├─ randomization/          # 제품 위치·회전·조명의 약한 변화 (선택)
 │  │  ├─ capture/                # 검사 카메라, offscreen 렌더, JPEG 업로드
@@ -286,6 +286,11 @@ factory-simulator/
 │  │  └─ datasets/               # dataset-pdm 생성기
 │  ├─ tests/
 │  └─ pyproject.toml
+├─ blender/                      # 장비 3D 모델 (절차: blender/README.md)
+│  ├─ scripts/                   # 모델 생성 bpy 스크립트. 모델의 원본
+│  ├─ exports/                   # 스크립트가 만든 .glb (commit)
+│  ├─ renders/                   # 리뷰용 미리보기 이미지 (commit)
+│  └─ sources/                   # GUI로 편집한 .blend (예외일 때만)
 ├─ config/default.yaml           # 검증한 시연 기본값 (비밀값이 없으므로 그대로 commit)
 ├─ .env.example
 └─ Dockerfile                    # web 빌드 후 server 이미지에 포함
@@ -301,6 +306,7 @@ factory-simulator/
 | Python 의존성 관리 | uv | 제안 |
 | server 테스트 | pytest | 제안 |
 | web | Vite, TypeScript, three, npm | 제안. npm은 도구 수를 줄이기 위해 |
+| 3D 모델링 | Blender(bpy 스크립트, 공식 Claude 커넥터), glTF 2.0 바이너리(`.glb`) | 확정. web의 `.glb` 로드 방식은 web 구조 task에서 정한다 |
 | MQTT client | aiomqtt 또는 paho-mqtt 2.x | 미정. asyncio 루프 안에서 발행·구독 가능한 것 |
 
 진동은 chunk 단위로 벡터화해 생성하므로 한 asyncio 프로세스로 충분하다. 성능 최적화는 하지 않는다(Shared 2절).
@@ -324,6 +330,7 @@ factory-simulator/
 | 탭 숨김 | `visibility: hidden` 수신 시 투입이 멈추고 `visible`에서 재개되는지 테스트한다. 실제 브라우저 동작은 맥북에서 탭 전환·최소화·창 가림으로 수동 확인한다 |
 | 렌더러 교체 | 이전 세션의 끊김이 새 렌더러를 지우지 않는지, 교체 시 `in_flight`가 비워지는지, 만료된 id의 업로드가 거부되는지 테스트한다 |
 | 샘플 시계 | 5분 가동 뒤 마지막 chunk의 timestamp와 벽시계 차이가 chunk 주기 이내인지 확인한다 |
+| 3D 모델 | 스크립트를 명령줄(`--background`)로 다시 실행해 같은 `.glb`가 나오는지, web이 쓰는 노드 이름이 있는지 확인한다. 외형은 미리보기 이미지로 사람이 리뷰한다 (`blender/README.md` 7절) |
 | web | 타입 검사, 빌드, 순수 로직 단위 테스트. 페이지 로드와 캡처 업로드는 맥북 브라우저에서 수동으로 확인한다 |
 
 실제로 실행해 본 명령만 `agent/config.yaml`의 `verify`에 올린다.

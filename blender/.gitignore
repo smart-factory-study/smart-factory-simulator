@@ -1,0 +1,4 @@
+# Blender 자동 백업과 잠금 파일
+*.blend1
+*.blend2
+*.blend@
