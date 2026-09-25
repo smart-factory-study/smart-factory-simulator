@@ -1,8 +1,29 @@
-task: null
-phase: null
-base_commit: null
-started_at: null
-steps: []
+task: ASSET-1
+phase: plan
+base_commit: bb2c0fb74b16c5ca62fa38c63145e4b33aea8f90
+started_at: '2026-09-25T13:26:56Z'
+steps:
+- do: '_lib/contract.py: ASSET_PLAN 2절 상수(D-43 치수 이름, 노드 표, 재질 팔레트, 예산)와 selftest 노드 정의. bpy import 없음'
+  check: A6
+  done: false
+- do: '_lib/build.py: 3.2절 함수 다섯 개와 --out 인자 처리(3.1절)'
+  check: selftest 실행으로 확인(A1)
+  done: false
+- do: '_lib/selftest.py: 시험 모델과 변형 세 개(_missing_node, _moved_vertex, _changed_material)를 --out에만 쓴다'
+  check: A1
+  done: false
+- do: 'check_glb.py: 3.4절 1~9번 검사, --glb, --same(sha256 먼저, 아니면 D-32 정규화 비교)'
+  check: A2, A4
+  done: false
+- do: 재현성 확인. sha256이 다르면 원인을 조사해 note와 PR에 적는다
+  check: A3
+  done: false
+- do: 'ASSET_PLAN 고치기: 머리말 상태, 2.1절 D-31, 3.5절 D-32, 5절 scope·verify 문장(D-05), 8절 미결 → spec 01 3절'
+  check: A6, A7
+  done: false
+- do: blender/.gitignore에 __pycache__/ 추가, git status로 blender/가 깨끗한지 확인
+  check: A5
+  done: false
 attempts: {}
 evidence: {}
-next_action: null
+next_action: 'step 1: blender/scripts/_lib/contract.py 작성'
