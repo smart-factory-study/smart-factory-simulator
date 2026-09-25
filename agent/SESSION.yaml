@@ -1,27 +1,8 @@
-task: ASSET-3
-phase: execute
-base_commit: e1217cc3e43f7216a5c39d9a9f9dfb9ca7f53a36
-started_at: '2026-09-25T18:42:52Z'
-steps:
-- do: blender/scripts/polisher.py docstring에 부품·치수·노드 이름(body, rotor, sensor_motor01,
-    D3)을 적고, 고정부(받침·다리·방진 패드)·body(문형 프레임, 모터 하우징, 세정 노즐)·rotor(Blender Z축, 원점이 축
-    위, 끝면·테두리 표시)·sensor_motor01을 만들어 명령줄로 GLB·PNG를 만든다
-  check: A1
-  done: true
-- do: contract.py·check_glb.py에 흔드는 노드(polisher body)의 자손 메시가 바닥에 닿지 않고 바닥 고정부가 body
-    밖에 있다는 검사를 3.4절 2번에 더하고 ASSET_PLAN 3.4절 문구를 고친다
-  check: check_glb.py polisher·conveyor·selftest 통과, body를 루트로 바꾼 임시 검사는 실패
-  done: true
-- do: check_glb.py polisher 통과(부모 관계, rotor 축 중심, 고정부 분리), 미리보기 PNG를 눈으로 확인
-  check: A2
-  done: true
-- do: --out 임시 폴더 재생성 결과를 check_glb.py --same으로 비교
-  check: A3
-  done: true
-  note: 재생성 GLB가 sha256으로 같다(rule sha256). PNG도 바이트 동일
-- do: README 4절 polisher 행 상태 갱신
-  check: grep polisher 행이 미착수가 아니다
-  done: true
+task: null
+phase: null
+base_commit: null
+started_at: null
+steps: []
 attempts: {}
 evidence: {}
-next_action: agent.py verify
+next_action: null
