@@ -18,7 +18,7 @@ steps:
   done: true
 - do: 스펙트럼·포락·Kurtosis·RMS 테스트(FFT는 테스트 안에서만)
   check: A1, A2
-  done: false
+  done: true
 - do: chunk 생성 성능 테스트, 필요하면 벡터화
   check: A4
   done: false
@@ -31,4 +31,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 4: 스펙트럼·포락 테스트'
+next_action: 'step 5: 성능 테스트'

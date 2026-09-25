@@ -187,3 +187,75 @@ def test_thermal_publishes_two_decimals_with_noise_stream_2(params):
         assert round(value, 2) == value
         # T_k는 chunk를 만든 뒤 한 번 갱신한다
         expected_t += (55.0 - expected_t) * alpha
+
+
+# ---- 스펙트럼·포락 (C-06). FFT는 테스트 안에서만 쓴다 --------------------------------------------
+
+LEVELS = [0, 2, 4, 6, 8, 10]
+
+
+@pytest.fixture(scope="module")
+def level_signals(params) -> dict[int, np.ndarray]:
+    """f = 0, 2, …, 10을 1초씩 한 생성기로 이어서 만든다(runtime과 같은 chunk 경계)."""
+    model = VibrationModel(params, SEED)
+    signals = {}
+    for i, f in enumerate(LEVELS):
+        signals[f] = run_chunks(model, 1.0, RPM, severity(f, params.severity_exponent), start_chunk=10 * i)
+    return signals
+
+
+def amplitude_spectrum(x: np.ndarray, fs: float) -> tuple[np.ndarray, np.ndarray]:
+    spec = np.abs(np.fft.rfft(x)) * 2.0 / len(x)
+    return np.fft.rfftfreq(len(x), 1.0 / fs), spec
+
+
+def envelope_spectrum(x: np.ndarray, fs: float, band: tuple[float, float] = (2800.0, 3600.0)):
+    """대역 통과(FFT 영역) 후 해석 신호 크기의 진폭 스펙트럼."""
+    n = len(x)
+    spectrum = np.fft.fft(x)
+    freqs = np.fft.fftfreq(n, 1.0 / fs)
+    analytic = np.zeros(n, dtype=complex)
+    in_band = (freqs >= band[0]) & (freqs <= band[1])
+    analytic[in_band] = 2.0 * spectrum[in_band]  # 양의 주파수만 두 배: 해석 신호
+    envelope = np.abs(np.fft.ifft(analytic))
+    return amplitude_spectrum(envelope - envelope.mean(), fs)
+
+
+def bpfo_ratio(signal: np.ndarray, params: ModelParams) -> tuple[float, float]:
+    freqs, env = envelope_spectrum(signal[:, 1], params.sample_rate_hz)
+    bpfo = params.bpfo_hz(RPM)
+    peak = env[np.abs(freqs - bpfo) <= 1.0].max()
+    floor = np.median(env[(freqs >= 20.0) & (freqs <= 300.0)])
+    return float(peak), float(peak / floor)
+
+
+def kurtosis(x: np.ndarray) -> float:
+    d = x - x.mean()
+    return float(np.mean(d**4) / np.mean(d**2) ** 2)
+
+
+def test_rms_increases_with_fault_level(level_signals):
+    rms = [float(np.sqrt(np.mean(level_signals[f][:, 0] ** 2))) for f in LEVELS]
+    assert all(a < b for a, b in zip(rms, rms[1:], strict=False)), rms
+
+
+def test_kurtosis_higher_at_fault_10(level_signals):
+    assert kurtosis(level_signals[10][:, 0]) >= kurtosis(level_signals[0][:, 0]) + 1.0
+
+
+def test_harmonics_30_and_60_hz_at_fault_5(params):
+    signal = run_chunks(VibrationModel(params, SEED), 1.0, RPM, severity(5, params.severity_exponent))
+    freqs, spec = amplitude_spectrum(signal[:, 0], params.sample_rate_hz)
+    for target in (30.0, 60.0):
+        center = int(np.argmin(np.abs(freqs - target)))
+        around = np.abs(freqs - target) <= 5.0
+        around[center] = False
+        assert spec[center] >= 10.0 * np.median(spec[around]), target
+
+
+def test_bpfo_envelope_increases_with_fault_level(level_signals, params):
+    results = {f: bpfo_ratio(level_signals[f], params) for f in LEVELS}
+    peaks = [results[f][0] for f in LEVELS]
+    assert all(a < b for a, b in zip(peaks, peaks[1:], strict=False)), peaks
+    assert results[10][1] >= 10.0, results[10]
+    assert results[0][1] < 3.0, results[0]
