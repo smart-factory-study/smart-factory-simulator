@@ -1,6 +1,6 @@
-# 3D 에셋 작업 계획 (초안)
+# 3D 에셋 작업 계획
 
-> 상태: **초안**. Codex 리뷰(2026-09-25)를 반영했고 사람 리뷰 전이다. 확정되면 5절의 task를 계획 작업에서 `agent/PLAN.yaml`에 `proposed: true`로 올린다.
+> 상태: **확정**. 초안의 미결 사항은 `docs/spec/01-assets.md` 3절이 정했다(치수 확정 D-31, 재현성 대체 기준 D-32, 사람 확인은 HUM-1 M-01로 D-03). task는 `agent/PLAN.yaml`의 ASSET-1~5이고, 사람용 계획은 `docs/plan/01-assets.md`다.
 > 기준 문서: `docs/ARCHITECTURE.md`(2절 3D 에셋, 4.1절 생산라인, 9절 디렉터리), `docs/WIREFRAME.html`, `blender/README.md`.
 
 `blender/README.md`는 모델 **하나**를 만드는 규칙과 절차다. 이 문서는 생산라인 씬에 필요한 모델 **전체**를 어떤 순서로, 어떤 공용 기준으로 만들지 정한다. 두 문서가 충돌하면 README를 고치고 이 문서를 맞춘다.
@@ -13,7 +13,7 @@
 
 - 4절의 모델이 모두 `blender/exports/`에 있고, 각 스크립트를 명령줄로 다시 실행하면 오류 없이 같은 결과가 나온다(3.5절 판정 기준).
 - 2.3절의 노드 이름과 기준점이 모두 있고, 검사 스크립트(3.4절)가 통과한다.
-- 전체 라인을 조립한 미리보기(`renders/line.png`)를 사람이 리뷰했다.
+- 전체 라인을 조립한 미리보기(`renders/line.png`)가 있다. 외형 판정은 사람 task HUM-1의 M-01에서 한다(`docs/spec/10-verification.md` 5절, D-03).
 - Three.js 안에서의 확인(README 7절 네 번째 항목)은 web이 생긴 뒤 web task에서 한다. 이 계획의 완료 조건이 아니다.
 
 범위 밖: 칩 몸체, 결함, 칩 마킹, 애니메이션, 조명·카메라·바닥(README 1절). 이들은 web 코드가 만든다.
@@ -24,19 +24,21 @@
 
 ### 2.1 시연 배율과 라인 치수
 
-실제 DRAM 패키지(FBGA, 약 8 × 11 mm)는 라인 전체를 보여 주는 화면에서 보이지 않는다. 칩은 web 코드가 시연 배율로 키워 그리므로, 장비 치수는 그 배율에 맞춘다. 아래는 초안 값이며 ASSET-2(컨베이어) 리뷰에서 확정한다.
+실제 DRAM 패키지(FBGA, 약 8 × 11 mm)는 라인 전체를 보여 주는 화면에서 보이지 않는다. 칩은 web 코드가 시연 배율로 키워 그리므로, 장비 치수는 그 배율에 맞춘다. 아래 값은 **확정값**이다(D-31, `docs/spec/01-assets.md` 3절). `contract.py`에 같은 값을 D-43의 상수 이름으로 둔다. 바꾸면 이 표와 `contract.py`를 같은 commit에서 고친다(`docs/spec/01-assets.md` 4절).
 
-| 항목 | 초안 값 | 근거 |
-|---|---|---|
-| 칩 시연 크기 | 0.11 × 0.08 × 0.012 m (약 10배) | 라인 전체 화면에서 칩 하나가 식별되는 크기. 실제 값은 web 설정이 소유하며, 여기서는 벨트 폭을 정하는 데만 쓴다 |
-| 벨트 폭 | 0.30 m | 칩 긴 변의 약 2.7배. 약한 Randomization(위치·회전 변화)을 넣어도 벨트 밖으로 나가지 않는다 |
-| 벨트 윗면 높이 | 0.80 m | 일반 작업대 높이 |
-| 벨트 길이 | 3.0 m | 장비 두 대와 투입·배출 여유 |
-| 벨트 속도 (참고) | 0.15 m/s | web 설정 값이다. 2초 간격 투입이면 칩 간격 0.30 m, 끝에서 끝까지 20초, 벨트 위 칩 약 10개 |
-| 연마·세정 장비 위치 | 벨트 시작에서 1.0 m | 투입부터 장비까지 약 7초. Fault Level 변경이 칩에 보이기까지의 지연(ARCHITECTURE 4.1절)을 시연에서 기다릴 만한 길이로 둔다 |
-| 검사 지점 | 벨트 시작에서 2.0 m | 장비를 지난 칩이 결함을 보인 채 카메라에 도착한다 |
+| 항목 | 값 | `contract.py` 상수 | 근거 |
+|---|---|---|---|
+| 칩 시연 크기 | 0.11 × 0.08 × 0.012 m (약 10배) | `CHIP_SIZE` (길이, 폭, 두께) | 라인 전체 화면에서 칩 하나가 식별되는 크기. 원본은 server 설정 `chip.size_m`이며(D-28), 여기서는 벨트 폭과 캡처 높이를 정하는 데만 쓴다 |
+| 벨트 폭 | 0.30 m | `BELT_WIDTH` | 칩 긴 변의 약 2.7배. 약한 Randomization(위치·회전 변화)을 넣어도 벨트 밖으로 나가지 않는다 |
+| 벨트 윗면 높이 | 0.80 m | `BELT_TOP_HEIGHT` | 일반 작업대 높이 |
+| 벨트 길이 | 3.0 m | `BELT_LENGTH` | 장비 두 대와 투입·배출 여유 |
+| 벨트 속도 (참고) | 0.15 m/s | `BELT_SPEED_MPS` (참고) | 원본은 server 설정 `line.belt_speed_mps`다. 2초 간격 투입이면 칩 간격 0.30 m, 끝에서 끝까지 20초, 벨트 위 칩 약 10개 |
+| 연마·세정 장비 위치 | 벨트 시작에서 1.0 m | `POLISHER_OFFSET` | 투입부터 장비까지 약 7초. Fault Level 변경이 칩에 보이기까지의 지연(ARCHITECTURE 4.1절)을 시연에서 기다릴 만한 길이로 둔다 |
+| 검사 지점 | 벨트 시작에서 2.0 m | `INSPECT_OFFSET` | 장비를 지난 칩이 결함을 보인 채 카메라에 도착한다 |
 
-벨트 속도는 모델에 들어가지 않는다. 다만 장비 위치를 정하는 근거이므로 web 설정의 기본값과 같이 적어 둔다.
+벨트 속도는 모델에 들어가지 않는다. 다만 장비 위치를 정하는 근거이므로 server 설정의 기본값과 같이 적어 둔다.
+
+기준점 좌표: 컨베이어의 원점(바닥 중심)은 벨트 길이의 가운데다. 그래서 Blender 좌표로 `belt_start`는 x = −`BELT_LENGTH`/2, `belt_end`는 +`BELT_LENGTH`/2이고, `mount_polisher`·`inspect_point`·`mount_camera`의 x는 `belt_start`에서 각 거리만큼 더한 값이다. 이 값(`contract.ANCHORS`)이 3.4절 4번 검사의 기준이다. 롤러 반지름(`ROLLER_RADIUS`, 3.4절 6번)과 `capture_origin` 높이(`CAPTURE_ORIGIN_Z`, 칩 윗면 위 0.30 m 목표, D-44)는 모델 형상 값이라 ASSET-2·ASSET-4가 모델과 함께 정한다.
 
 이 값에서 칩은 투입 약 13.3초 뒤에 캡처된다. 그래서 시연 중에는 이미지 수가 투입 수보다 약 7개 적다. ARCHITECTURE 11절의 150건 확인은 투입을 멈춘 뒤 마지막 칩이 검사 지점을 지날 때까지 라인을 가동한 뒤에 한다. 검사 지점을 옮기면 이 지연도 함께 바뀐다.
 
@@ -74,13 +76,15 @@ web이 이름으로 찾는 노드만 적는다. 그 밖의 노드 이름은 자�
 
 README 5절(Principled BSDF의 Base Color·Metallic·Roughness만)을 따른다. 색은 `contract.py`에 이름 붙인 팔레트로 두고 모델마다 재사용한다. 칩(web의 어두운 몰드 색)과 결함이 잘 보이도록 장비는 채도 낮은 밝은 회색 계열, 벨트는 칩과 대비되는 중간 회색으로 둔다.
 
-| 재질 | 용도 | 초안 값 (Base Color, Metallic, Roughness) |
+| 재질 | 용도 | 값 (Base Color sRGB, Metallic, Roughness). `contract.PALETTE` |
 |---|---|---|
 | `mat_frame` | 프레임, 다리, 하우징 | #B8BEC1, 0.6, 0.45 |
 | `mat_belt` | 벨트 | #6E7477, 0.0, 0.8 |
 | `mat_roller` | 롤러 | #9AA1A4, 0.8, 0.3 |
 | `mat_accent` | 장비 식별색(연마 헤드, 카메라 링) | #2F7D8A, 0.2, 0.5 |
 | `mat_dark` | 렌즈, 모터 | #2B3033, 0.1, 0.6 |
+
+Base Color는 sRGB 16진수로 적는다. Blender 색 속성과 glTF `baseColorFactor`는 선형 값이므로 `contract.palette_linear()`가 바꿔 넣고, 3.4절 8번 검사도 선형 값과 비교한다.
 
 재질 이름이 glTF에 그대로 들어가므로 web은 필요하면 재질 이름으로 색을 바꿀 수 있다(예: 정지 상태 표시). 지금은 약속하지 않는다.
 
@@ -129,6 +133,8 @@ blender/scripts/
 | `export_glb(name)` | `exports/<name>.glb`로 내보낸다. 옵션: GLB, `+Y Up`, 선택 객체만이 아니라 씬 전체, 카메라·조명 제외, 애니메이션 제외, extras 제외, Draco 끔 |
 | `render_preview(name)` | 고정된 3/4 시점 카메라와 조명을 **임시로** 추가해 `renders/<name>.png`를 렌더하고, 추가한 카메라·조명은 지운다. 내보내기 뒤에 호출하므로 `.glb`에 들어가지 않는다 |
 
+그 밖에 `run(main)`(예외가 나면 종료 코드 1. `blender --background --python`은 스크립트 예외에도 0으로 끝나기 때문이다), 형상 도우미 `empty()`·`box()`·`cylinder()`, `--out` 처리(`out_dir()`, `glb_path()`, `png_path()`)를 둔다. 사용 예는 `_lib/selftest.py`다.
+
 렌더 엔진은 Workbench(색: Material)를 기본으로 한다. 결과가 안정적이고 가볍기 때문이다. Workbench는 Principled BSDF 노드를 읽지 않고 Viewport Display 값을 쓰므로, 미리보기의 색은 `material()`이 맞춰 둔 표시색이다. 즉 미리보기는 **형상과 대략의 색** 확인용이다. glTF 재질 값은 3.4절 검사가 GLB 안에서 직접 확인하고, 실제 조명 아래의 모습은 web에서 본다. `--background` 렌더가 맥북에서 실제로 되는지는 ASSET-1의 acceptance로 확인한다.
 
 ### 3.3 전체 조립 미리보기
@@ -153,13 +159,19 @@ blender/scripts/
 8. **재질**: 재질 이름이 모두 2.4절 팔레트에 있고, `baseColorFactor`·`metallicFactor`·`roughnessFactor`가 팔레트 값과 같다(허용 오차 1e-3). `images`·`textures`가 없다.
 9. **요약 출력**: 노드 계층, 노드별 위치, 삼각형 수, 바운딩 박스, 재질, 파일 크기, sha256을 JSON으로 출력한다. PR 본문과 3.5절 조사에 쓴다.
 
+검사할 노드·기준점·회전 노드는 `contract.py`의 `NODES`, `ANCHORS`, `ROTATING`이다. 시험용 모델 `selftest`(`_lib/selftest.py`)도 같은 항목을 거친다. stdout은 JSON 하나이고 로그는 stderr로 간다. 종료 코드는 0 통과, 1 실패, 2 사용법·파일 오류다.
+
 회전축 검사(6번)는 "축으로 돌렸을 때 흔들리지 않는다"를 데이터로 바꾼 것이다. 실제로 돌려 보는 확인은 web task에서 첫 로드 때 한다.
 
 ### 3.5 재현성 판정
 
-README와 ARCHITECTURE 11절은 "같은 `.glb`가 나오는지" 확인하라고 한다. 판정 기준은 **sha256 바이트 동일**이다. 같은 Blender 버전에서 같은 스크립트를 두 번 실행해 결과 파일의 sha256이 다르면 실패로 보고한다.
+README와 ARCHITECTURE 11절은 "같은 `.glb`가 나오는지" 확인하라고 한다. 판정은 `python3 blender/scripts/check_glb.py --same <A> <B>`로 한다(D-43).
 
-ASSET-1에서 시험용 모델로 이것이 실제로 성립하는지 먼저 확인한다. 성립하지 않으면(exporter의 순서·부동소수 표현 차이 등) 원인을 조사해 보고하고 멈춘다. 대체 기준(예: glTF JSON을 정규화해 노드 계층·transform·재질을 비교하고, 메시 데이터를 accessor별 해시로 비교)은 사람이 승인하고 README 7절과 ARCHITECTURE 11절을 먼저 고친 뒤에만 쓴다. 노드 목록·삼각형 수·바운딩 박스만 비교하는 기준은 정점 위치나 재질이 달라도 통과하므로 쓰지 않는다.
+1. **sha256 바이트 동일**을 먼저 본다. 같으면 통과이고 JSON에 `rule: "sha256"`을 적는다.
+2. 다르면 **정규화 비교**(D-32)로 판정한다. glTF JSON의 인덱스를 이름·내용으로 풀고 키를 정렬해 노드 계층·transform·재질을 비교하고, 메시 데이터는 accessor별 sha256으로 비교한다. 모두 같으면 통과이고 `rule: "normalized"`를 적는다. 원인이 exporter의 비결정성(순서·부동소수 표현)이면 이 기준을 사람 승인 없이 쓴다(D-32). 통과했어도 sha256이 달랐던 이유는 PR에 적는다.
+3. 노드 목록·삼각형 수·바운딩 박스만 비교하는 기준은 정점 위치나 재질이 달라도 통과하므로 쓰지 않는다. ASSET-1의 음성 검사가 정점 하나를 1 mm 옮긴 GLB와 재질 값 하나를 바꾼 GLB를 다르다고 판정하는지 확인한다.
+
+ASSET-1 결과: Blender 5.2.2에서 시험용 모델을 두 번 만든 GLB는 sha256이 같았다(`rule: "sha256"`).
 
 ## 4. 모델 목록과 결정
 
@@ -171,54 +183,34 @@ ASSET-1에서 시험용 모델로 이것이 실제로 성립하는지 먼저 확
 
 결정:
 
-| ID | 질문 | 결정(초안) | 근거 |
+| ID | 질문 | 결정 | 근거 |
 |---|---|---|---|
 | D1 | 모델을 장비별 파일로 나눌지, 라인 전체를 한 파일로 만들지 | 장비별 파일 | README 4절 구조와 같다. 장비 하나를 고쳐도 다른 파일의 diff가 생기지 않는다. 배치는 컨베이어의 `mount_*`가 원본이므로 어긋나지 않는다 |
 | D2 | 투입·배출부를 어떻게 만들지 | 컨베이어 스크립트 안의 `feeder`, `outlet` 메시 | 벨트 양 끝에 고정된 단순 형상이다. 따로 파일을 두면 배치 기준만 늘어난다. README 4절 표의 "미정"을 이 결정으로 고친다 |
 | D3 | 흔들림을 어느 노드에 줄지 | `body` 노드. 바닥 고정부는 움직이지 않는다 | 루트 전체를 흔들면 바닥에 고정된 다리까지 움직여 설치면에서 떨어지는 것처럼 보인다. 노드를 나누는 비용은 스크립트에서 부모를 하나 더 두는 정도라 처음부터 나눈다 |
-| D4 | 벨트가 움직이는 것을 어떻게 보여 줄지 | 롤러 회전과 칩 이동으로만 보여 준다. 벨트 표면은 무늬 없이 둔다 | 벨트 텍스처 스크롤에는 이미지 텍스처와 UV 약속이 필요하다(README 5절 기본값 위반). 와이어프레임의 벨트 줄무늬는 이동을 나타내는 도식이다. 롤러와 칩만으로 가동·정지가 읽히는지는 ASSET-5 사람 리뷰 항목으로 확인하고, 읽히지 않으면 스크립트로 만든 줄무늬 텍스처를 검토한다 |
+| D4 | 벨트가 움직이는 것을 어떻게 보여 줄지 | 롤러 회전과 칩 이동으로만 보여 준다. 벨트 표면은 무늬 없이 둔다 | 벨트 텍스처 스크롤에는 이미지 텍스처와 UV 약속이 필요하다(README 5절 기본값 위반). 와이어프레임의 벨트 줄무늬는 이동을 나타내는 도식이다. 롤러와 칩만으로 가동·정지가 읽히는지는 HUM-1의 M-01·M-03에서 사람이 확인하고, 읽히지 않으면 스크립트로 만든 줄무늬 텍스처를 검토한다 |
 
-## 5. 작업 순서 (PLAN.yaml 후보)
+## 5. 작업 순서
 
-`agent/PLAN.yaml`의 task로 올릴 후보다. **PLAN에 올리는 일은 ASSET task가 하지 않는다.** 이 문서가 확정된 뒤, `agent/PLAN.yaml`을 scope에 둔 계획 작업(BOOT-1의 A3에서 함께, 또는 BOOT-1 뒤의 별도 계획 변경 PR)에서 `20-plan.md` 절차에 따라 `proposed: true`로 추가한다.
+task 정의(acceptance, scope)의 원본은 `agent/PLAN.yaml`의 ASSET-1~5이고, 사람이 읽는 계획과 단계 개요는 `docs/plan/01-assets.md`다. 이 절에 있던 PLAN 후보와 acceptance 초안은 그 두 곳으로 옮겼다.
 
 공통 사항:
 
-- 모든 ASSET task의 `scope`는 `blender/**`다. `agent/config.yaml`, `docs/`, `web/`은 고치지 않는다. `verify` 명령 추가나 ARCHITECTURE 반영이 필요하면 PR 본문에 제안으로만 적는다.
+- ASSET task의 `scope`는 `blender/**`와 자기 영역 spec(`docs/spec/01-assets.md`), `docs/spec/DECISIONS.md`다(D-41). `web/`은 고치지 않는다.
+- 공통 `verify`에 넣을 에셋 검사 명령과 넣는 task는 `docs/spec/10-verification.md` 4절이 고정한다(D-05). ASSET-5가 `agent/config.yaml`을 scope에 넣고 그 명령(`assets`)을 그대로 추가한다.
 - 명령의 `blender`는 Homebrew가 설치한 `/opt/homebrew/bin/blender`(5.2.2 LTS)다.
-- 재현성 확인은 `blender/scripts/`의 모델 스크립트가 `--out <폴더>` 인자를 받아 다른 폴더로도 내보낼 수 있게 하고, 임시 폴더에 한 번 더 만들어 `exports/`의 파일과 sha256을 비교하는 방식으로 한다.
-- 사람 리뷰(manual)는 볼 파일과 판정 항목을 적는다.
+- 재현성 확인은 모델 스크립트가 `--out <폴더>` 인자로 임시 폴더에 한 번 더 만들고, `check_glb.py --same`으로 `exports/`의 파일과 비교하는 방식으로 한다(3.5절).
+- 외형 판정(미리보기, 조립 리뷰)은 에셋 task의 acceptance가 아니다. HUM-1의 M-01에서 사람이 본다(D-03).
 
 | ID | 제목 | 선행 |
 |---|---|---|
 | ASSET-1 | 공용 도구와 기준 | BOOT-1 |
 | ASSET-2 | 컨베이어 | ASSET-1 |
 | ASSET-3 | 연마·세정 장비 | ASSET-2 |
-| ASSET-4 | 검사 카메라 | ASSET-2 |
-| ASSET-5 | 조립 미리보기와 문서 정리 | ASSET-3, ASSET-4 |
+| ASSET-4 | 검사 카메라 (`check_glb.py --assembly` 추가) | ASSET-2 |
+| ASSET-5 | 조립 미리보기와 문서 정리, verify `assets` 추가 | ASSET-3, ASSET-4 |
 
 ASSET-3과 ASSET-4는 서로 의존하지 않지만, `00-session.md`에 따라 task 하나가 PR 하나이고 merge되지 않은 task에 의존할 수 없으므로 ASSET-2가 merge된 뒤에 시작한다.
-
-acceptance 초안(`<m>`은 해당 모델 이름):
-
-| task | ID | 결과 | check |
-|---|---|---|---|
-| ASSET-1 | A1 | 시험용 모델 스크립트가 명령줄에서 성공하고 GLB와 PNG를 만든다. 결과는 임시 폴더에만 쓴다 | command: `blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out "$TMPDIR/asset-selftest"` 종료 코드 0, 두 파일 존재 |
-| | A2 | `check_glb.py`가 시험용 GLB를 통과시키고, 노드 이름을 하나 뺀 GLB는 실패시킨다 | command: 두 경우의 종료 코드 확인 |
-| | A3 | 같은 스크립트를 두 번 실행한 GLB의 sha256이 같다(3.5절). 다르면 이 task를 멈추고 보고한다 | command |
-| | A4 | `exports/`와 `renders/`에 시험용 파일이 없다 | command: `git status --porcelain blender/exports blender/renders`가 비어 있다 |
-| ASSET-2~4 | A1 | 모델 스크립트가 명령줄에서 성공하고 `exports/<m>.glb`, `renders/<m>.png`를 만든다 | command: `blender --background --factory-startup --python blender/scripts/<m>.py` 종료 코드 0 |
-| | A2 | 3.4절 검사를 통과한다 | command: `python3 blender/scripts/check_glb.py <m>` 종료 코드 0 |
-| | A3 | 임시 폴더에 다시 만든 GLB와 commit한 GLB의 sha256이 같다 | command |
-| | A4 | 미리보기에서 형상이 명세와 맞다 | manual: `renders/<m>.png`를 보고 docstring의 부품이 모두 보이는지, 비례가 어색하지 않은지 판정 |
-| ASSET-2 | A5 | 2.1절 치수를 확정해 `contract.py`와 이 문서에 같은 값으로 적었다 | manual: 사람이 값과 미리보기를 승인 |
-| ASSET-3 | A5 | `body`와 `rotor`가 분리되어 있고 고정부는 `body` 밖에 있다 | command: `check_glb.py polisher`의 부모 관계 검사 |
-| ASSET-4 | A5 | `mount_camera`에 배치했을 때 `capture_origin`의 수평 위치가 `inspect_point`와 1 mm 안에서 같고 벨트 윗면보다 위에 있다 | command: `python3 blender/scripts/check_glb.py --assembly` (conveyor와 inspection_camera를 함께 읽는다) |
-| ASSET-5 | A1 | `line_preview.py`가 `renders/line.png`를 만든다 | command: 종료 코드 0, 파일 존재 |
-| | A2 | 조립한 라인의 비례와 가독성이 시연에 맞다 | manual: `renders/line.png` 원본과 약 750 px 축소본에서 칩이 식별되는지, 장비가 칩 경로를 가리지 않는지, 롤러·칩 이동만으로 가동이 읽힐 것 같은지(D4) 판정 |
-| | A3 | README 4절 모델 목록의 상태와 D2가 반영되었다 | command: `! grep -q '미착수' blender/README.md` |
-
-`check_glb.py --assembly`는 ASSET-4에서 추가한다. `agent/config.yaml`의 `verify`에는 ASSET-2가 끝난 뒤 만들어진 모델 전체에 `check_glb.py`를 돌리는 명령을 PR 본문에서 제안한다. `config.yaml`은 사람이 관리한다.
 
 ## 6. MCP 작업 규칙
 
@@ -232,7 +224,7 @@ acceptance 초안(`<m>`은 해당 모델 이름):
 | 위험 | 대응 |
 |---|---|
 | 2.1절 치수가 web에서 보면 어색하다(칩이 너무 작거나 장비가 화면을 가림) | 치수는 `contract.py` 상수라 다시 만들기만 하면 된다. ASSET-5 조립 미리보기로 web 전에 한 번 거른다 |
-| exporter 결과가 바이트 단위로 재현되지 않는다 | ASSET-1 A3에서 먼저 확인하고, 실패하면 멈춘다(3.5절). 대체 기준은 사람이 승인한다 |
+| exporter 결과가 바이트 단위로 재현되지 않는다 | ASSET-1 A3에서 확인했다(시험용 모델은 sha256 동일). 모델에서 달라지면 `check_glb.py --same`이 D-32 정규화 비교로 판정하고, 원인을 PR에 적는다(3.5절) |
 | Blender 버전이 바뀌어 exporter 결과가 달라진다 | README 7절에 버전을 적어 두었다. 버전을 올리면 모든 모델을 다시 만들고, 3.4절 요약 JSON을 이전 값과 비교해 차이를 PR에 적는다 |
 | Z-up → Y-up 변환 뒤 회전축이 web의 기대와 다르다 | 회전축을 Blender 축과 glTF 축으로 2.3절·3.4절에 적었다(`rotor`는 Blender Z → glTF Y, `roller_*`는 Blender Y → glTF −Z). 검사가 GLB 안의 축으로 확인하고, web task에서 첫 로드 때 실제로 돌려 본다 |
 | `apply` 뒤 회전 노드의 원점이 옮겨진다 | `finalize()`가 회전 노드의 원점을 유지한다. 검사 6번이 회전축과 메시 중심을 확인한다 |
@@ -240,8 +232,10 @@ acceptance 초안(`<m>`은 해당 모델 이름):
 
 ## 8. 미결 사항
 
-| 질문 | 초안의 가정 | 정하는 곳 |
+초안의 미결 사항은 `docs/spec/01-assets.md` 3절에서 정했다. 남은 미결은 없다.
+
+| 질문 | 결정 | 근거 |
 |---|---|---|
-| 칩의 실제 시연 크기(web 설정) | 2.1절 값 | web 칩 task. 크게 다르면 벨트 폭을 다시 정한다 |
-| web이 `.glb`를 불러오는 경로 | README 8절과 같다 | web 구조 task |
-| 컨베이어 정지 상태를 재질 색으로도 표시할지 | 하지 않는다. 회전·이동이 멈추는 것으로 충분하다 | 필요해지면 web task |
+| 칩의 실제 시연 크기 | 2.1절 값. 원본은 server 설정 `chip.size_m`이다. 크게 바뀌면 벨트 폭을 다시 정한다 | D-28 |
+| web이 `.glb`를 불러오는 경로 | server가 `/models/<model>.glb`로 제공한다. 원본은 `blender/exports/` 하나 | D-23 |
+| 컨베이어 정지 상태를 재질 색으로도 표시할지 | 하지 않는다. 회전·이동이 멈추는 것으로 충분하다 | D-31 |

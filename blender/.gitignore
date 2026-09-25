@@ -2,3 +2,6 @@
 *.blend1
 *.blend2
 *.blend@
+
+# Python 캐시 (python3·Blender가 scripts/_lib를 import하면 생긴다)
+__pycache__/
