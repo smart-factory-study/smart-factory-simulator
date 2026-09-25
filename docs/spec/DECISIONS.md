@@ -1,0 +1,226 @@
+# 결정 기록
+
+> 목적: 이 Component 안에서 내린 설계·절차 결정과 그 이유를 한 곳에 둔다. 다른 Component와의 약속은 `AGREEMENTS.md`에 있다.
+> 읽어야 할 때: spec의 값이나 규칙이 왜 그런지 알아야 할 때, 결정을 바꾸려 할 때.
+> 기준일: 2026-09-25. 책임자가 남은 설계 결정을 모두 위임했고(채팅 지시), 아래는 그 위임으로 확정한 것이다.
+
+결정을 바꾸려면 새 ID로 항목을 추가하고 이전 항목의 "결정"에 `→ D-xx로 대체`를 붙인다. 지우지 않는다.
+
+## 0. 이미 확정된 결정
+
+`docs/ARCHITECTURE.md` 2절의 표(시연 5분·시간 가속 없음, 인과 흐름, DRAM 칩, 베어링 가정, 컨베이어·모터 1개, 분당 30개, 임의 설비 사양, PdM 데이터 생성, Vision 학습 이미지 미생성, 맥북 일반 브라우저만, Docker Compose, Blender 에셋, 동시 접속 미고려, FastAPI, 이미지 저장 백엔드 동일 프로세스)는 책임자가 확정했다. 다시 논의하지 않고 아래 결정의 전제로 쓴다. `blender/docs/ASSET_PLAN.md` 4절의 D1~D4도 그대로 채택한다.
+
+## 1. 절차 (책임자가 이 작업에 승인한 예외)
+
+### D-01 PR merge 주체
+- 문맥: `AGENTS.md`는 "Agent는 PR을 merge하지 않는다"고 정한다.
+- 선택지: (a) 규칙대로 사람이 merge (b) 작업을 조율하는 agent가 merge
+- 결정: (b). 조율 agent가 `Validate Component / validate` CI 통과와 `agent.py finish` 통과를 확인한 뒤 main에 merge한다. task를 실행한 agent 자신이 아니라 조율 agent가 merge한다.
+- 이유: 책임자가 채팅(2026-09-25)으로 승인했다. 사람의 확인은 끝의 사람 task(`HUMAN.md`)로 모았다.
+- 영향: `HUMAN.md`, `10-verification.md` 6절
+
+### D-02 계획 승인
+- 문맥: PLAN의 새 milestone·task에는 `proposed: true`를 붙이고 사람이 지워야 착수할 수 있다.
+- 선택지: (a) 매 계획 PR마다 사람이 `proposed`를 지움 (b) 책임자의 채팅 지시를 승인으로 보고 `proposed` 없이 등록
+- 결정: (b). 이 spec을 따르는 계획 작업은 milestone과 task를 `proposed` 없이 등록한다. 이미 `proposed: true`가 붙은 M1·ASSET-1~5는 계획 작업이 책임자의 지시를 근거로 표시를 정리한다(PR 본문에 근거로 이 항목을 적는다).
+- 이유: 책임자가 계획 승인을 이 지시로 갈음했다.
+- 영향: `00-overview.md` 6절
+
+### D-03 acceptance는 자동 검사만
+- 문맥: 기존 PLAN에는 `manual` acceptance(미리보기 판정, 치수 승인, 조립 리뷰, BOOT-1 A3)가 있어 사람이 없으면 task가 끝나지 않는다.
+- 선택지: (a) task마다 manual acceptance 유지 (b) 모든 task는 `command`·`artifact`·`metric`만 쓰고, 사람 확인은 끝의 `owner: human` task로 모음
+- 결정: (b). 사람 확인은 `10-verification.md` 5절 목록 그대로 마지막 milestone의 사람 task 2개(브라우저 확인, 5분 시연)로 한다. 기존 task의 manual 항목은 계획 작업이 자동 검사로 바꾸거나(예: ASSET-2 A5 → `contract.py` 값이 `01-assets.md` 3절 값과 같은지 검사) 사람 task로 옮긴다. M1 exit criteria의 "사람이 리뷰했다"도 사람 task로 옮긴다.
+- 이유: 책임자 승인. 외형 문제는 끝에서 한 번에 발견될 수 있지만, 치수가 `contract.py` 상수라 다시 만드는 비용이 작다.
+- 영향: `10-verification.md` 5·6절, `01-assets.md` 3절
+
+### D-04 교차 Component 항목의 구현 기준
+- 문맥: `SHARED_CONFIG.json`의 `contract_ref`가 null이라 MQTT Payload 등에 의존하는 구현을 확정할 수 없었다.
+- 선택지: (a) Shared 계약 채택까지 보류 (b) 이 Component가 정한 `AGREEMENTS.md`를 구현 기준으로 쓰고 다른 Component가 맞춤
+- 결정: (b). `AGREEMENTS.md`가 해당 항목의 구현 기준이다. task의 `contract` 필드는 쓰지 않고, `why`나 acceptance에 `AGREEMENTS.md`의 항목 ID를 적는다. Shared와 다른 Component에는 반영하지 않는다(반영은 `HUMAN.md` H-2).
+- 이유: 책임자 결정(2026-09-25).
+- 영향: `AGREEMENTS.md`, `docs/COMPONENT.md` 외부 의존 절
+
+### D-05 verify 명령 추가 방식
+- 문맥: `agent/config.yaml`은 사람 관리 파일이다. 영역이 생길 때마다 공통 검사를 늘려야 한다.
+- 선택지: (a) 사람이 따로 추가 (b) 영역을 처음 만드는 task가 `agent/config.yaml`을 scope에 넣고 같은 PR에서 추가
+- 결정: (b). 추가할 명령과 시점은 `10-verification.md` 4절에 고정되어 있으므로 task는 그 명령을 그대로 넣는다. 약하게 바꾸지 않는다.
+- 이유: 책임자가 결정을 위임했고 D-01로 PR도 agent가 merge한다. 명령을 spec에 미리 고정해 임의 변경을 막는다.
+- 영향: `10-verification.md` 4절
+
+## 2. 도구
+
+### D-06 Python 의존성 관리
+- 문맥: 이 맥에는 uv가 없다. Python 3.12.13과 `venv`·`pip`는 있다. 초안(ARCHITECTURE 10절)은 uv를 제안했다.
+- 선택지: (a) `python3 -m venv server/.venv` + `pip install -r`(버전 고정) (b) Homebrew로 uv 설치 (c) 시스템 Python에 직접 설치
+- 결정: (a). `server/requirements.txt`(런타임)와 `server/requirements-dev.txt`(테스트, `-r requirements.txt` 포함)에 모든 직접 의존을 `==`로 고정한다. 간접 의존은 고정하지 않는다.
+- 이유: 새 도구 설치가 없고 agent가 비대화식으로 만들 수 있다. Docker 이미지도 같은 파일을 쓴다. (c)는 다른 프로젝트와 섞인다. lock 파일이 없어 간접 의존이 바뀔 수 있지만 시연 규모에서 허용한다.
+- 영향: `09-runtime.md` 4·5절, `10-verification.md` 2절
+
+### D-07 테스트 도구와 실행 진입점
+- 선택지: (a) pytest(venv 안) + vitest, 저장소 루트 `Makefile`이 venv·node_modules를 준비하고 테스트 실행 (b) 셸 스크립트 모음 (c) 각 명령을 verify에 직접 나열
+- 결정: (a). 비동기 테스트는 anyio에 들어 있는 pytest 플러그인(`@pytest.mark.anyio`)을 쓰고 pytest-asyncio는 쓰지 않는다. Make는 macOS 기본 `/usr/bin/make`(GNU Make 3.81)다.
+- 이유: Make의 파일 의존(stamp)으로 요구사항이 바뀔 때만 재설치한다. verify 명령이 짧아진다.
+- 영향: `10-verification.md` 2절
+
+### D-08 MQTT client 라이브러리
+- 선택지: (a) paho-mqtt 2.1 + `loop_start()` 네트워크 스레드 (b) aiomqtt(asyncio) (c) gmqtt
+- 결정: (a). MQTT 3.1.1, `CallbackAPIVersion.VERSION2`.
+- 이유: 재연결(`reconnect_delay_set`), 연결 전 기동(`connect_async`), QoS 1 대기열이 내장되어 직접 쓸 재연결 루프가 없다. `publish()`는 스레드 안전하다. 수신 콜백만 `loop.call_soon_threadsafe`로 이벤트 루프에 넘기면 된다. aiomqtt는 재연결 루프를 직접 써야 한다.
+- 영향: `05-mqtt.md` 1절
+
+### D-09 테스트용 MQTT Broker
+- 선택지: (a) 단위 테스트는 가짜 publisher, 연동 테스트는 Docker `eclipse-mosquitto:2.1.2-alpine` 컨테이너 (b) 프로세스 안 Python broker(amqtt) (c) 가짜만
+- 결정: (a). 연동 테스트는 pytest 마커 `docker`로 분리하고, fixture가 `docker run -d --rm -p 127.0.0.1::1883 eclipse-mosquitto:2.1.2-alpine mosquitto -c /mosquitto-no-auth.conf`로 띄운 뒤 할당된 포트를 읽는다. Docker를 쓸 수 없으면 건너뛰지 않고 실패한다.
+- 이유: integration이 쓸 broker와 같은 구현으로 retain·LWT·QoS를 확인한다. amqtt는 동작이 Mosquitto와 다르다. 2026-09-25에 이 맥에서 이미지와 `/mosquitto-no-auth.conf` 존재를 확인했다.
+- 영향: `10-verification.md` 3절
+
+### D-10 web 스택
+- 선택지: (a) Vite + TypeScript + three, UI는 DOM 직접 조작 (b) React + react-three-fiber (c) 번들러 없이 ES module
+- 결정: (a). 테스트는 vitest(node 환경). 린터는 두지 않고 `tsc --noEmit`만 쓴다. `package-lock.json`을 commit한다.
+- 이유: 화면이 와이어프레임 한 장이라 UI 프레임워크가 필요 없다. three의 수학 클래스는 node에서 동작해 좌표·투영 로직을 단위 테스트할 수 있다.
+- 영향: `07-web.md` 1절
+
+### D-11 버전 고정
+- 결정: 구현 task가 추가하는 시점의 최신 안정 버전을 exact로 고정한다. 2026-09-25 조회값: fastapi 0.141.1, uvicorn 0.54.0, websockets 17.1, paho-mqtt 2.1.0, numpy 2.5.3, pydantic 2.13.5, pyyaml 6.0.3, pytest 9.1.1, httpx 0.28.1, three 0.186.1, @types/three 0.186.0, vite 8.3.1, typescript 7.0.2, vitest 5.0.2. 조합이 동작하지 않으면 동작하는 가장 최신 조합으로 내리고 PR 본문에 적는다.
+- 이유: 재현 가능한 빌드. 선택지(범위 지정, 최신 추종)는 시연 직전 변경 위험이 있다.
+
+## 3. server
+
+### D-12 라인 시계(`line_time`)
+- 문맥: 칩 위치(web), 투입 주기와 만료(server)가 같은 시간축을 봐야 한다. 초안은 web이 자기 프레임 시간으로 칩을 움직였다.
+- 선택지: (a) server가 생산이 활성인 동안만 흐르는 `line_time`을 소유하고, web은 칩 위치를 `v × (line_time − spawn_line_time)`으로 계산 (b) web 로컬 이동(프레임 dt) + server 벽시계 (c) server가 칩 위치를 매 프레임 전송
+- 결정: (a). 규칙은 `02-server-core.md` 5절, web 쪽은 `07-web.md` 3절.
+- 이유: 탭 숨김·STOP·재연결 뒤에도 칩 간격(0.30 m)과 캡처 위치가 어긋나지 않는다. 투입이 밀려도 각 칩의 `spawn_line_time`이 예정 시각이라 간격이 유지된다. (c)는 전송량이 크고 (b)는 rAF 정지 시 server와 어긋난다.
+- 영향: `02-server-core.md`, `04-products.md`, `06-internal-api.md`, `07-web.md`
+
+### D-13 `in_flight` 만료 기준
+- 문맥: 초안은 벽시계 60초였다. Interlock STOP이 60초를 넘으면 벨트 위 칩이 모두 만료되고, 재가동 뒤 업로드가 거부된다.
+- 선택지: (a) 벽시계 60초 (b) `line_time` 기준 60초 (c) 만료 없음
+- 결정: (b). 정상 이동(투입→검사 13.3초)의 4배 이상이다.
+- 이유: 칩이 멈춰 있는 동안(STOP, 숨김)에는 나이도 멈춘다. 캡처 실패만 걸러 낸다. 브라우저를 닫으면 렌더러 해제로 `in_flight`가 비워지므로 긴 숨김도 문제없다.
+- 영향: `04-products.md` 5절
+
+### D-14 렌더러 교체
+- 선택지: (a) 마지막 연결을 렌더러로 하고 이전 연결은 `superseded` 알림 후 닫음(코드 4001) (b) 이전 연결을 열어 둠 (c) 새 연결 거부
+- 결정: (a). 끊김은 현재 렌더러일 때만 렌더러를 비운다(초안 5절 유지).
+- 이유: 이전 탭이 계속 그리며 업로드하는 혼란을 없앤다. 새로고침이 곧 교체다.
+- 영향: `02-server-core.md` 4절, `06-internal-api.md` 2절
+
+### D-15 불량 결정 시점
+- 선택지: (a) 투입 시점 severity(초안 4.1절) (b) 칩이 장비를 지날 때 severity
+- 결정: (a) 유지.
+- 이유: 결함 파라미터를 `product.spawn` 한 메시지로 보낼 수 있다. (b)는 server가 장비 위치를 알아야 하고 메시지가 하나 더 필요하다. Fault Level 변경이 화면에 보이기까지 약 6.7초 지연은 시연에서 허용한다.
+- 영향: `04-products.md` 3절, `AGREEMENTS.md` A-06(시간 지연 안내)
+
+### D-16 설정 로딩
+- 선택지: (a) `config/default.yaml`(commit) 위에 선택적 overlay YAML(`FSIM_CONFIG`)을 깊은 병합하고, 환경 변수가 마지막으로 덮어씀. pydantic 모델로 검증(`extra="forbid"`) (b) 환경 변수만 (c) 파일 하나만
+- 결정: (a).
+- 이유: 검증한 기본값은 파일로 리뷰하고, 환경마다 다른 값(Broker URL, `IMAGE_ROOT`, 포트)만 환경 변수로 바꾼다(Shared 14절). 오타 키를 기동 시 거부한다.
+- 영향: `02-server-core.md` 8절, `09-runtime.md`
+
+### D-17 샘플 시계와 chunk 발행 시각
+- 선택지: (a) 샘플 격자(`t0 + k × 0.1 s`)에 고정하고 chunk 구간이 끝난 뒤 발행, 1초 넘게 밀리면 건너뛰고 `seq`를 k로 둠 (b) 생성할 때마다 벽시계로 timestamp (c) 밀린 chunk를 모두 보충
+- 결정: (a).
+- 이유: 샘플 간격이 일정하고 벽시계와의 차이가 chunk 주기 이내로 유지된다(초안 6.1절 요구). 맥북 잠자기 뒤에 수백 개를 한꺼번에 보내지 않는다. 빈 구간은 `seq` 건너뜀으로 드러난다.
+- 영향: `03-vibration.md` 5절
+
+### D-18 진동 신호 모델
+- 선택지: (a) 회전 고조파 + Unbalance + BPFO/BPFI 감쇠 임펄스(공진 3.2 kHz) + 가우시안 노이즈, 결함 성분 진폭은 `s`에 선형 (b) CWRU 실측 신호 재생 (c) 스펙트럼 합성(주파수 영역에서 역FFT)
+- 결정: (a). 식과 기본값은 `03-vibration.md`.
+- 이유: 외부 데이터 없이 PdM이 요구하는 특징(RMS, Kurtosis, BPFO/BPFI 진폭)이 Fault Level에 따라 뚜렷하게 변한다. chunk 경계에서 연속이다. (b)는 외부 데이터 의존, (c)는 임펄스성(Kurtosis)을 만들기 어렵다.
+
+### D-19 온도 모델
+- 결정: 1차 지연(`τ = 60 s`), 목표 온도 = 주변 + (rpm 비율) × (가동 상승 + 결함 상승 × s). 초기값은 기동 상태의 목표 온도.
+- 선택지: (a) 1차 지연 (b) 상수 + 노이즈 (c) 진동 RMS 적분
+- 이유: 5분 시연 안에서 변화가 보이고, 신호를 다시 분석하지 않는다(PdM 기능 중복 방지).
+
+### D-20 제품 이미지 업로드 형식
+- 선택지: (a) `POST` 본문에 JPEG 그대로(`image/jpeg`), bbox는 query (b) multipart/form-data (c) WebSocket에 base64
+- 결정: (a).
+- 이유: 추가 의존(python-multipart)이 없고 크기 검사가 단순하다. (c)는 순서 보장이 필요 없는 대용량을 제어 채널에 섞는다.
+- 영향: `06-internal-api.md` 3절
+
+### D-21 기동 시 `product_id` 순번과 임시 파일
+- 선택지: (a) `products/`의 최대 번호 + 1, 남은 `.P-*.jpg.tmp` 삭제 (b) 카운터 파일 유지 (c) 매번 1부터
+- 결정: (a).
+- 이유: 파일이 곧 사실이라 별도 상태가 없다. (c)는 rename이 기존 이미지를 덮어쓴다. 외부 규칙은 `AGREEMENTS.md` A-09.
+- 영향: `04-products.md` 6절
+
+### D-22 로컬 조작 경로
+- 선택지: (a) HTTP `POST /api/conveyor`(개발·시연 보조) + MQTT 명령 둘 다 같은 처리기 (b) MQTT만
+- 결정: (a). 화면에는 정지 버튼을 두지 않는다(와이어프레임). 기록의 `source`로 구분한다.
+- 이유: Operations 없이 이 Component만으로 STOP/START를 시연·테스트한다. 시연에서는 실제 인터페이스를 보여 주기 위해 MQTT로 보낸다(`09-runtime.md` 7절).
+
+## 4. web
+
+### D-23 `.glb` 제공 경로
+- 문맥: `blender/README.md` 8절, `ASSET_PLAN.md` 8절 미결.
+- 선택지: (a) server가 `/models/`로 `blender/exports/`를 제공하고 Vite 개발 서버는 프록시 (b) `web/public/models/`로 복사해 commit (c) Vite 플러그인으로 빌드 때 복사
+- 결정: (a). Docker 이미지에는 `blender/exports/*.glb`를 `/app/models/`로 복사한다.
+- 이유: 원본이 한 곳이고 코드가 없다. (b)는 같은 파일이 두 벌 생긴다.
+- 영향: `07-web.md` 2절, `09-runtime.md` 5절
+
+### D-24 결함 표현 방식
+- 선택지: (a) 칩 윗면 CanvasTexture에 그림(긁힘 선, 찍힘 음영, 오염 얼룩) (b) 형상 변형(displacement) (c) decal 메시
+- 결정: (a). 형상 생성(순수 함수)과 그리기를 분리한다.
+- 이유: 검사 카메라가 위에서 찍는 이미지에서 결함이 보이면 된다. 같은 형상 데이터로 bbox를 계산한다. (b)는 정점이 많이 필요하고 (c)는 겹침 처리가 필요하다.
+- 영향: `07-web.md` 5절
+
+### D-25 캡처 렌더링
+- 선택지: (a) 캡처 전용 두 번째 `WebGLRenderer`(640×640 canvas, `preserveDrawingBuffer`)로 같은 scene을 렌더하고 `toBlob('image/jpeg')` (b) 주 renderer의 render target + `readPixels` (c) 주 화면 캡처
+- 결정: (a). 캡처할 때 칩을 검사 지점 정확한 위치에 두고 렌더한 뒤 되돌린다.
+- 이유: 색 공간·톤 매핑이 주 화면과 같게 적용되고 픽셀 뒤집기·인코딩 코드가 없다. GPU 자원이 두 벌 올라가지만 시연 규모에서 작다. 프레임 타이밍과 무관하게 칩이 항상 같은 위치에서 찍힌다.
+- 영향: `07-web.md` 7절
+
+### D-26 bbox 계산 주체
+- 선택지: (a) web이 캡처 시점에 결함 형상의 칩 로컬 AABB를 캡처 카메라로 투영해 업로드에 붙이고 server가 Ground Truth에만 기록 (b) server가 카메라 모델을 흉내 내 계산 (c) bbox 없음
+- 결정: (a).
+- 이유: 실제로 그린 형상과 실제 카메라로 계산하므로 정확하다. Vision이 runtime 이미지를 평가(mAP)에 쓸 수 있다(`AGREEMENTS.md` A-16). bbox는 Ground Truth이므로 MQTT에 싣지 않는다.
+- 영향: `07-web.md` 7절, `04-products.md` 8절
+
+### D-27 이미지 크기와 촬영 범위
+- 결정: 640 × 640 JPEG, 품질 0.92, 칩 윗면 높이에서 가로·세로 0.16 m를 담는다(칩 길이가 이미지 폭의 약 69%).
+- 선택지: (a) 640 × 640 (b) 640 × 480 (c) 1024 × 1024
+- 이유: YOLO 계열 기본 입력(640)과 같아 letterbox가 없다. 결함 최소 폭(0.6 mm)이 약 2.4 px로 보인다.
+
+### D-28 칩 외형
+- 결정: 0.11 × 0.08 × 0.012 m(실제 FBGA의 약 10배, `ASSET_PLAN.md` 2.1절), 몰드 색 `#1E2124`, 윗면 마킹은 실존 제조사 표기가 아닌 고정 문자열(`SF-D8G`, `DDR4-3200`)과 1번 핀 표시 점.
+- 이유: 실존 상표를 흉내 내지 않는다. 마킹을 제품마다 바꾸지 않아 결함만 달라진다.
+
+### D-29 약한 Randomization
+- 결정: 설정 `render.randomization.enabled`, 기본 false. 켜면 제품별 `render_seed`로 벨트 방향 ±0.01 m, 폭 방향 ±0.02 m, yaw ±10°, 캡처 조명 세기 ±15%를 준다. 칩은 투입부터 배출까지 같은 자세를 유지한다.
+- 이유: 초안 8절. 값은 캡처 범위(0.16 m) 안에 칩이 항상 들어가도록 계산했다(`07-web.md` 10절).
+
+### D-30 수동 확인 보조 표시
+- 결정: URL query `?debug=bbox`는 썸네일 위에 web이 계산한 bbox를 그리고, `?debug=stats`는 FPS를 표시한다. 기본 화면에는 없다.
+- 이유: 끝의 사람 확인(`10-verification.md` 5절)에서 Ground Truth와 프레임률을 눈으로 확인할 수단이다. 불량 여부는 기본 화면에 표시하지 않는다(Vision의 몫).
+
+## 5. 에셋
+
+### D-31 `ASSET_PLAN.md` 미결 사항
+- 결정: 2.1절 초안 치수를 확정값으로 채택한다(벨트 폭 0.30 m, 윗면 높이 0.80 m, 길이 3.0 m, 장비 1.0 m, 검사 지점 2.0 m, 칩 0.11 × 0.08 × 0.012 m, 벨트 속도 0.15 m/s). 컨베이어 정지 색 표시 없음, Git LFS 없음.
+- 선택지: (a) 초안 값 확정, 조정은 끝의 사람 확인에서 (b) ASSET-2에서 사람이 승인
+- 이유: D-03. 치수는 `contract.py` 상수라 바꾸기 쉽다.
+- 영향: `01-assets.md` 3절
+
+### D-32 재현성 대체 기준
+- 문맥: `ASSET_PLAN.md` 3.5절은 sha256 동일이 성립하지 않으면 멈추고 사람 승인을 받아 대체 기준을 쓰게 한다.
+- 결정: sha256 동일을 먼저 시도한다. 성립하지 않고 원인이 exporter의 비결정성(순서·부동소수 표현)이면 3.5절이 예로 든 정규화 비교(glTF JSON을 키 정렬해 노드 계층·transform·재질을 비교하고, 메시 데이터는 accessor별 sha256 비교)를 사람 승인 없이 쓴다. 노드 목록·삼각형 수·바운딩 박스만 비교하는 기준은 쓰지 않는다.
+- 이유: 책임자 위임. 3.5절이 이미 안전한 대체 기준을 정의했다.
+- 영향: `01-assets.md` 3절
+
+## 6. 실행 환경
+
+### D-33 배포 단위와 로컬 구성
+- 선택지: (a) 컨테이너 하나(server + 빌드된 web + `.glb`), 저장소에 로컬용 `compose.yaml`(Mosquitto 포함) (b) web·server 분리 컨테이너 (c) compose 없이 `docker run`
+- 결정: (a). 로컬 `compose.yaml`은 개발·단독 시연용이며 시스템 구성은 integration이 소유한다(`AGREEMENTS.md` A-17).
+- 이유: 다른 Component 없이 이 Component만으로 5분 시연을 할 수 있다.
+
+### D-34 컨테이너 사용자
+- 선택지: (a) root로 실행 (b) 전용 사용자 + 볼륨 소유권 조정
+- 결정: (a).
+- 이유: named volume은 먼저 마운트한 컨테이너에 따라 소유권이 달라진다. 보안은 범위 밖이다(Shared 13절).
+
+### D-35 로그
+- 결정: 표준 `logging`, stdout, 한 줄 텍스트(`시각 레벨 모듈 메시지`). 레벨은 `LOG_LEVEL`(기본 `INFO`). 만료, 업로드 거부, 명령 거부, MQTT 연결 변화는 `WARNING` 이상으로 남긴다.
+- 이유: Shared 12절(최소 오류 로그). 구조화 로그는 소비자가 없다.
