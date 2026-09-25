@@ -15,7 +15,7 @@ steps:
   done: true
 - do: src/bridge/ws.ts(주소, 재연결 1·2·4·5초, 4001 멈춤, visibilitychange), src/bridge/lineClock.ts(07 3절)
   check: npx tsc --noEmit
-  done: false
+  done: true
 - do: src/ui/(panel·thumbs·overlays·styles.css, 와이어프레임 변수, 150 ms debounce), main.ts는 WS 연결과 화면 갱신까지
   check: npm run build
   done: false
@@ -27,4 +27,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 4: ws.ts와 lineClock.ts'
+next_action: 'step 5: ui/와 main.ts'
