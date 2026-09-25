@@ -22,10 +22,10 @@ steps:
   note: Publisher 프로토콜과 NullPublisher를 factory_simulator/publisher.py에 두었다(spec 02 2절 트리에 없음, 02 2절에 한 줄 보충). SRV-6 전까지 serve는 NullPublisher로 기동
 - do: tests/conftest.py(FakeClock, FakePublisher, tmp_image_root, app_client)와 테스트
   check: A1
-  done: false
+  done: true
 - do: agent/config.yaml verify에 server-unit 추가, 09-runtime.md 4절 D-47 한 줄 보충, validate.py --remote
   check: A7
   done: false
 attempts: {}
 evidence: {}
-next_action: step 6 conftest.py와 앱 테스트
+next_action: step 7 agent/config.yaml server-unit 추가, spec 보충, validate.py --remote
