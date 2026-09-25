@@ -16,7 +16,7 @@ steps:
   note: 칩 크기가 가장 큰 결함을 담는지 설정 교차 검증(chip.size_m) 추가
 - do: 'products/ids.py: product_id 형식, tmp 삭제, 기동 시 순번 탐색 + test_products_ids.py'
   check: A6
-  done: false
+  done: true
 - do: 'products/scheduler.py: tick(라인 시계), 투입, 만료, tick 주기 작업 + test_line_clock.py'
   check: A2, A3
   done: false
@@ -29,4 +29,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 4: products/ids.py와 test_products_ids.py'
+next_action: 'step 5: products/scheduler.py 라인 시계·투입·만료와 test_line_clock.py'
