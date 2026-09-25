@@ -15,7 +15,7 @@ steps:
   note: __main__.py serve도 이 step에서 만들었다(A5 확인에 필요). app 조립은 step 5
 - do: clock.py(Clock, SystemClock, iso_ms)와 seeds.py(splitmix64)
   check: A3
-  done: false
+  done: true
 - do: app.py create_app(config, publisher, clock)과 lifespan(9절 1·2·8번), /healthz, __main__.py serve
   check: A4
   done: false
@@ -27,4 +27,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: step 4 clock.py·seeds.py와 테스트
+next_action: step 5 app.py·/healthz·serve 기동 확인(A4)
