@@ -59,7 +59,7 @@ Component는 **맥북 브라우저에서 실행되는 `web`**과 **컨테이너 
                                                    │
                         ┌──────────────────────────┴───────────────┐
                         ▼                                          ▼
-                  MQTT Broker                          Image Storage (/data 볼륨)
+                  MQTT Broker                    Image Storage (/data, named volume)
              (Shared 5.1, integration 소유)          (Shared 5.4, integration 소유)
 ```
 
@@ -111,6 +111,7 @@ Component는 **맥북 브라우저에서 실행되는 `web`**과 **컨테이너 
 - `s`는 생성한 신호를 분석해 구하지 않고 진동 모델의 내부 파라미터로 계산한다. 신호에서 RMS 같은 값을 다시 계산하면 PdM의 Feature Extraction(Shared 17절)을 중복 구현하게 된다.
 - 낮은 Fault Level에서는 확률이 거의 변하지 않고 높은 쪽에서 급격히 오른다. 시연에서 차이가 잘 보이고, Operations의 상관분석에서도 관계가 뚜렷하게 나오게 하기 위해서다.
 - 모든 계수(`A_min`, `A_max`, 지수, `p_min`, `p_max`, RPM, 베어링 형상)는 설정 파일로 받는다(Shared 14절 Fault Parameters).
+- 설비 기본값(임의 값): 1,800 RPM(회전 30 Hz), 베어링 형상은 CWRU 공개 데이터셋과 같은 SKF 6205를 빌린다. 이때 BPFO ≈ 107.5 Hz(3.585×), BPFI ≈ 162.5 Hz(5.415×), FTF ≈ 12.0 Hz, 볼 결함 피크 2×BSF ≈ 141.4 Hz다. 공식은 BPFO = (n·fr/2)(1 − (d/D)cosφ), BPFI = (n·fr/2)(1 + (d/D)cosφ)이다.
 
 ## 5. 상태 모델
 
@@ -124,11 +125,14 @@ Component는 **맥북 브라우저에서 실행되는 `web`**과 **컨테이너 
 | `product_seq` | 마지막으로 발급한 제품 번호 | Product Scheduler |
 | `motor_rpm` | 설정값 또는 0 | `conveyor`에서 파생 |
 | `renderer` | 연결된 브라우저 세션 또는 없음 | WebSocket 연결 |
+| `renderer_visible` | 브라우저 탭이 화면에 보이는지 | `web`의 `visibility` 메시지 |
 
 상태 전이 규칙:
 
 - `STOPPED`에서는 칩을 새로 투입하지 않고, 이동 중인 칩은 제자리에 멈춘다. `RUNNING`이 되면 이어서 움직인다.
-- 브라우저가 연결되지 않은 동안에는 칩을 투입하지 않는다. 이미지 없는 `product_id`가 발급되지 않게 하기 위해서다. 진동 생성은 브라우저 연결과 무관하게 계속한다.
+- 브라우저가 연결되지 않았거나 탭이 숨겨진(`renderer_visible = false`) 동안에는 칩을 투입하지 않는다. 이미지 없는 `product_id`가 발급되지 않게 하기 위해서다. 진동 생성은 브라우저 상태와 무관하게 계속한다.
+- 탭이 숨겨지거나 창이 최소화·가려지면 Chrome과 Safari 모두 `requestAnimationFrame`을 멈춘다. WebSocket을 열어 두어도 예외가 아니다. 그래서 숨김 상태에서는 칩 이동과 캡처가 멈추므로, server는 투입을 멈추고 이미 발급한 제품의 업로드 제한 시간도 멈춘다. 다시 보이면 이어서 진행한다.
+- 운영 규칙: 시연 중에는 시뮬레이션 탭을 앞에 띄워 둔다. 숨김 감지는 `blur`가 아니라 `document.visibilityState`로 한다. 창이 다른 창에 완전히 가려졌을 때 `hidden`으로 보고되는지는 시연용 맥북에서 확인한다.
 - 동시 접속은 고려하지 않는다. 마지막으로 연결한 세션을 렌더러로 쓴다.
 - 상태가 바뀌면 즉시, 그리고 설정 주기(기본 1초)마다 Line Status를 발행한다. Dashboard 5초 갱신 요건(Shared 2절)보다 짧게 유지한다.
 
@@ -148,6 +152,10 @@ MQTT Adapter ── publish ──▶ Sensor Vibration topic
 - 샘플 시계: 시작 시각(UTC)에 샘플 번호 / fs를 더해 계산한다. 샘플마다 벽시계를 읽지 않으므로 간격이 일정하다.
 - 재현성: 난수 seed를 설정으로 받는다.
 - 샘플링 레이트, 정지 시 동작, Payload 단위(샘플 1건 vs 배열)는 Shared 계약이 정한다 (12절 O1, O2, O5).
+- 계약 제안값 (O1): 샘플링 10 kHz, 0.1초마다 chunk 발행(축당 1,000샘플), JSON 숫자 배열. 메시지 약 28 KB, 초당 10개(약 275 KB/s)다. Mosquitto 2.1의 기본 `max_packet_size` 2 MB보다 훨씬 작다.
+  - 10 kHz면 Nyquist 5 kHz로 BPFI 10차 고조파(약 1.6 kHz)와 2~4 kHz대에 넣을 합성 공진 성분까지 담는다.
+  - 전송 단위(0.1초 chunk)와 분석 단위는 다르다. BPFO(107.5 Hz)를 인접한 3X·4X 고조파(90·120 Hz)와 나누려면 약 1 Hz 해상도, 즉 1초 윈도우가 필요하다. PdM이 chunk를 모아 분석한다는 전제를 계약에 적는다.
+  - 대역폭을 줄여야 하면 base64 float32로 바꿔 약 57%로 줄일 수 있다. 시연 규모에서는 필요 없다.
 
 ### 6.2 제품과 이미지 (Shared 7.2)
 
@@ -173,6 +181,11 @@ Product Scheduler                web (브라우저)                   server
 - 제품 이벤트의 `timestamp`는 **server가 `product.captured` 메시지를 받은 시각**으로 한다. 브라우저 시계를 쓰지 않고 시계를 server 하나로 통일하기 위해서다. 캡처와 수신 사이의 지연은 무시한다. 업로드 완료 시각은 쓰지 않는다(인코딩·전송 시간이 섞인다).
 - 업로드가 설정 시간 안에 오지 않으면 그 제품은 Product Created를 발행하지 않고 로그만 남긴다(Shared 12절, 재시도 없음).
 - `image_path`는 Image Storage 루트 기준 상대 경로다. 루트는 `IMAGE_ROOT` 설정으로 받는다.
+- 저장 구현 규칙:
+  - 임시 파일은 최종 파일과 **같은 디렉터리**에 점으로 시작하는 이름(`.P-….jpg.tmp`)으로 만든다. 다른 마운트로의 rename은 실패(EXDEV)하고, 점 이름은 `*.jpg` 조회에 걸리지 않는다.
+  - 끝까지 쓰고 닫은 뒤 `os.rename()`한다. rename이 성공했을 때만 Product Created를 발행하고, 실패하면 임시 파일을 지운다.
+  - fsync는 하지 않는다. 같은 Linux 커널 안에서 다른 컨테이너가 보는 데에는 필요 없고, 전원 차단 내구성은 범위 밖이다(Shared 12절).
+- Image Storage는 Docker가 관리하는 일반 **named volume**이어야 한다. named volume은 Docker Desktop의 Linux VM 안 ext4에 있어서 두 컨테이너가 같은 파일시스템을 보고, rename 원자성이 그대로 적용된다. macOS 폴더를 연결하는 bind mount(VirtioFS)는 파일 크기·stat 갱신이 늦는 알려진 문제가 있어 쓰지 않는다. 볼륨 정의는 `integration` 소유이므로 이 조건을 전달한다 (12절 O13).
 - 시연용 "생산한 제품 이미지 출력"은 `web`이 저장된 이미지를 server에서 받아 화면에 표시하는 것으로 한다. 불량 여부는 표시하지 않는다. 판정은 Vision의 책임이다(Shared 17절).
 
 ### 6.3 Conveyor 제어 (Shared 7.3)
@@ -207,6 +220,7 @@ Shared 계약이 아니다. 이 저장소 안에서만 쓰며 web과 server를 �
 | server → web | `product.spawn` | `product_id`, 렌더 파라미터(결함 유형·위치·크기, randomization seed) |
 | web → server | `fault_level.set` | 0~10 정수. server가 범위를 확인한다 |
 | web → server | `product.captured` | `product_id`. server가 이 시점을 제품 timestamp로 쓴다 |
+| web → server | `visibility` | `visible` 또는 `hidden`. 연결 직후와 `visibilitychange` 때 보낸다 |
 
 `product.spawn`의 결함 정보는 렌더링에 필요한 값이며 Component 밖으로 나가지 않는다.
 
@@ -299,6 +313,7 @@ factory-simulator/
 | Payload | ID 형식(`^P-[0-9]{8}$`), timestamp 형식, Product Created에 Ground Truth 필드가 없는지 확인한다 |
 | 제어 | STOP 수신 후 칩 투입 중지, `motor_rpm` 0, Line Status 발행 |
 | 생산 속도 | 가동 5분 동안 Product Created가 약 150건 발행되는지 확인한다 |
+| 탭 숨김 | `visibility: hidden` 수신 시 투입이 멈추고 업로드 제한 시간이 흐르지 않는지 테스트한다. 실제 브라우저 동작은 맥북에서 탭 전환·최소화·창 가림으로 수동 확인한다 |
 | web | 타입 검사, 빌드, 순수 로직 단위 테스트. 페이지 로드와 캡처 업로드는 맥북 브라우저에서 수동으로 확인한다 |
 
 실제로 실행해 본 명령만 `agent/config.yaml`의 `verify`에 올린다.
@@ -309,14 +324,28 @@ factory-simulator/
 
 | ID | 질문 | 반영 위치 | 초안의 가정·제안 |
 |---|---|---|---|
-| O1 | Sensor Vibration Payload가 샘플 1건인지 배열(chunk)인지, 샘플링 레이트는 얼마인지. BPFO/BPFI를 보려면 kHz 샘플링이 필요해 샘플당 메시지는 비현실적이다 | Shared (INTERFACES) | 배열 chunk: `timestamp`(첫 샘플), `sample_rate`, `vibration_x/y/z[]`, `temperature` |
+| O1 | Sensor Vibration Payload가 샘플 1건인지 배열(chunk)인지, 샘플링 레이트는 얼마인지. BPFO/BPFI를 보려면 kHz 샘플링이 필요해 샘플당 메시지는 비현실적이다 | Shared (INTERFACES) | 10 kHz, 0.1초 chunk, JSON 배열: `timestamp`(첫 샘플), `sample_rate`, `vibration_x/y/z[]`, `temperature`. PdM은 chunk를 모아 1초 윈도우로 분석 (6.1절) |
 | O2 | 센서 Payload에 `fault_level`을 넣는지. PdM이 같은 Topic을 구독하므로 8절과 충돌한다 | Shared | Sensor Topic에서 빼고 Line Status에만 싣는다. TSDB 적재에 필요하면 Operations가 Line Status와 결합 |
 | O3 | `product_id` 유일성 범위와 재기동 시 순번. 순번이 초기화되면 rename이 기존 이미지를 덮어쓴다 | Shared (CONVENTIONS) + 이 Component | 기동 시 `products/`의 최대 번호 다음부터 발급 |
-| O4 | runtime Ground Truth의 기록 위치와 형식 | 이 Component, Vision과 맞춤 | `evaluation/runtime/` 아래 JSON Lines. Vision은 평가에만 사용 |
+| O4 | runtime Ground Truth의 기록 위치와 형식 | Shared (ARCHITECTURE 5.4, INTERFACES) | O12로 `evaluation/`을 이 Component가 쓰지 않게 되므로, Image Storage에 `ground_truth/` 디렉터리를 새로 두고 JSON Lines로 기록. 평가에만 사용 |
 | O5 | Conveyor 정지 시 진동 발행을 멈추는지, 저진폭 노이즈를 계속 보내는지 | Shared | 모터 정지 상태의 노이즈를 계속 발행 |
 | O7 | Conveyor Control 명령 집합(STOP만인지 START 포함인지)과 Line Status 필드 | Shared | STOP·START 둘 다. Shared 16절 "Conveyor Start / Stop Control" |
 | O8 | `sensor_id` 형식 | Shared (CONVENTIONS) | `motor01` |
 | O10 | PdM 학습 진동 데이터의 파일 형식과 저장 위치. Shared 5.4절 Image Storage에는 진동 데이터 디렉터리가 없다 | Shared (ARCHITECTURE 5.4, INTERFACES) | 미정 |
+| O11 | PdM Inference 100 ms 이내(Shared 2절)를 어느 시점부터 재는지. 메시지 수신부터면 윈도우 길이와 무관하고, 샘플 생성부터면 chunk 주기가 예산을 차지한다 | Shared (ARCHITECTURE 2절, INTERFACES) | 메시지 수신부터 결과 발행까지 |
 | O12 | Vision 학습·평가 이미지를 이 Component가 만들지 않기로 했다. Shared ARCHITECTURE 4.1 Vision Dataset Generation과 INTERFACES Image Reference의 `training/`·`evaluation/` 기록 주체를 고쳐야 한다 | Shared (ARCHITECTURE 4.1, 17절, INTERFACES) | 학습 데이터 출처는 Vision이 정한다 |
 
+| O13 | `integration`의 Shared Infrastructure 정의에 반영할 조건 | `integration` | Image Storage는 일반 named volume(호스트 bind 금지). Mosquitto는 2.1.x로 버전을 고정한다(2.1부터 `max_packet_size` 기본 2 MB, 넘으면 연결이 끊긴다) |
+
 O6(학습 이미지 라벨 형식)과 O9(headless 브라우저 구동 위치)는 Vision 학습 이미지를 만들지 않고 headless를 쓰지 않기로 하면서 없앴다.
+
+## 13. 조사 근거
+
+2026-09-24에 Aside 브라우저로 조사했다. 시연용 수준으로 줄여 조사했으므로 "확인되지 않음"으로 적은 부분은 구현하면서 맥북에서 직접 확인한다.
+
+| 주제 | 결론 | 주요 출처 |
+|---|---|---|
+| 컨테이너 안 WebGL | Docker Desktop for Mac은 컨테이너에 GPU를 넘기지 않는다. 최신 Chrome은 SwiftShader로 자동 전환하지 않는다. headless는 쓰지 않기로 해 설계에서 뺐다 | docs.docker.com/desktop/features/gpu, developer.chrome.com/blog/chrome-138-beta |
+| 탭 숨김 | Chrome·Safari 모두 숨김·최소화·가림 상태에서 rAF를 멈추고, WebSocket은 타이머 제한 면제 조건이 아니다. 창 가림 시 `hidden` 보고 여부는 확인되지 않음 | developer.chrome.com/blog/background_tabs, webkit.org/blog/8970, developer.chrome.com/blog/timer-throttling-in-chrome-88 |
+| 진동 부하 | 베어링 결함 주파수 공식, CWRU 12/48 kHz 샘플링, Mosquitto 2.1 `max_packet_size` 기본 2 MB. payload 크기는 계산값이다 | engineering.case.edu/bearingdatacenter, mosquitto.org/man/mosquitto-conf-5.html |
+| 볼륨 rename | POSIX·Linux rename은 같은 파일시스템 안에서 원자적이다. named volume은 VM 안 ext4다. VirtioFS bind mount에는 stat 갱신 지연 이슈가 열려 있다. named volume에서의 보장은 문서가 아니라 추론이다 | man7.org rename(2), docs.docker.com/engine/storage/volumes, github.com/docker/for-mac/issues/7501 |
