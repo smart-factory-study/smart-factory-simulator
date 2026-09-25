@@ -40,7 +40,7 @@ blender/
 1. 맥북에 Blender를 설치한다(blender.org). 설치한 버전을 7절에 적는다. 스크립트와 exporter 동작이 버전에 따라 달라질 수 있기 때문이다.
 2. Claude 데스크톱 앱에서 Customize > Connectors로 공식 Blender 커넥터를 추가하고, 안내에 따라 Blender에 add-on을 설치한다.
 3. MCP로 작업하는 동안에는 Blender를 켜 둔다. 커넥터는 실행 중인 Blender와 로컬 소켓으로 통신한다.
-4. 스크립트를 명령줄에서 실행할 수 있게 한다. macOS 기본 경로는 `/Applications/Blender.app/Contents/MacOS/Blender`다.
+4. 스크립트를 명령줄에서 실행할 수 있게 한다. macOS 기본 경로는 `/Applications/Blender.app/Contents/MacOS/Blender`다. Homebrew로 설치하면 `blender` 명령도 생긴다.
 
 ## 4. 모델 목록
 
@@ -107,7 +107,7 @@ web(Three.js)이 그대로 불러 쓸 수 있게 하는 규칙이다.
 
 | 항목 | 값 |
 |---|---|
-| Blender 버전 | 미정 (설치 후 기록) |
+| Blender 버전 | 5.2.2 LTS (Homebrew cask `blender`, 2026-09-25 설치) |
 
 ## 8. 미결 사항
 
