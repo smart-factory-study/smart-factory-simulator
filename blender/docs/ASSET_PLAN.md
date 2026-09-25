@@ -38,7 +38,7 @@
 
 벨트 속도는 모델에 들어가지 않는다. 다만 장비 위치를 정하는 근거이므로 server 설정의 기본값과 같이 적어 둔다.
 
-기준점 좌표: 컨베이어의 원점(바닥 중심)은 벨트 길이의 가운데다. 그래서 Blender 좌표로 `belt_start`는 x = −`BELT_LENGTH`/2, `belt_end`는 +`BELT_LENGTH`/2이고, `mount_polisher`·`inspect_point`·`mount_camera`의 x는 `belt_start`에서 각 거리만큼 더한 값이다. 이 값(`contract.ANCHORS`)이 3.4절 4번 검사의 기준이다. 롤러 반지름(`ROLLER_RADIUS`, 3.4절 6번)과 `capture_origin` 높이(`CAPTURE_ORIGIN_Z`, 칩 윗면 위 0.30 m 목표, D-44)는 모델 형상 값이라 ASSET-2·ASSET-4가 모델과 함께 정한다.
+기준점 좌표: 컨베이어의 원점(바닥 중심)은 벨트 길이의 가운데다. 그래서 Blender 좌표로 `belt_start`는 x = −`BELT_LENGTH`/2, `belt_end`는 +`BELT_LENGTH`/2이고, `mount_polisher`·`inspect_point`·`mount_camera`의 x는 `belt_start`에서 각 거리만큼 더한 값이다. 이 값(`contract.ANCHORS`)이 3.4절 4번 검사의 기준이다. 롤러 반지름(`ROLLER_RADIUS`, 3.4절 6번)과 `capture_origin` 높이(`CAPTURE_ORIGIN_Z`, 칩 윗면 위 0.30 m 목표, D-44)는 모델 형상 값이라 ASSET-2·ASSET-4가 모델과 함께 정한다. ASSET-2에서 `ROLLER_RADIUS` = 0.04 m(롤러 0.034 m + 벨트 두께 0.006 m, 롤러 축 높이 0.76 m)로 정했다.
 
 이 값에서 칩은 투입 약 13.3초 뒤에 캡처된다. 그래서 시연 중에는 이미지 수가 투입 수보다 약 7개 적다. ARCHITECTURE 11절의 150건 확인은 투입을 멈춘 뒤 마지막 칩이 검사 지점을 지날 때까지 라인을 가동한 뒤에 한다. 검사 지점을 옮기면 이 지연도 함께 바뀐다.
 
@@ -133,7 +133,7 @@ blender/scripts/
 | `export_glb(name)` | `exports/<name>.glb`로 내보낸다. 옵션: GLB, `+Y Up`, 선택 객체만이 아니라 씬 전체, 카메라·조명 제외, 애니메이션 제외, extras 제외, Draco 끔 |
 | `render_preview(name)` | 고정된 3/4 시점 카메라와 조명을 **임시로** 추가해 `renders/<name>.png`를 렌더하고, 추가한 카메라·조명은 지운다. 내보내기 뒤에 호출하므로 `.glb`에 들어가지 않는다 |
 
-그 밖에 `run(main)`(예외가 나면 종료 코드 1. `blender --background --python`은 스크립트 예외에도 0으로 끝나기 때문이다), 형상 도우미 `empty()`·`box()`·`cylinder()`, `--out` 처리(`out_dir()`, `glb_path()`, `png_path()`)를 둔다. 사용 예는 `_lib/selftest.py`다.
+그 밖에 `run(main)`(예외가 나면 종료 코드 1. `blender --background --python`은 스크립트 예외에도 0으로 끝나기 때문이다), 형상 도우미 `empty()`·`box()`·`cylinder()`·`join()`(부품 여러 개를 첫 부품의 원점을 유지한 한 노드로 합친다. ASSET-2), `--out` 처리(`out_dir()`, `glb_path()`, `png_path()`)를 둔다. 사용 예는 `_lib/selftest.py`다.
 
 렌더 엔진은 Workbench(색: Material)를 기본으로 한다. 결과가 안정적이고 가볍기 때문이다. Workbench는 Principled BSDF 노드를 읽지 않고 Viewport Display 값을 쓰므로, 미리보기의 색은 `material()`이 맞춰 둔 표시색이다. 즉 미리보기는 **형상과 대략의 색** 확인용이다. glTF 재질 값은 3.4절 검사가 GLB 안에서 직접 확인하고, 실제 조명 아래의 모습은 web에서 본다. `--background` 렌더가 맥북에서 실제로 되는지는 ASSET-1의 acceptance로 확인한다.
 

@@ -30,7 +30,9 @@ steps:
 - do: README 4절 conveyor, feeder·outlet 행 상태 갱신(D2), ASSET_PLAN 2.1절의 ROLLER_RADIUS
     문장 갱신
   check: grep conveyor 행이 미착수가 아니다
-  done: false
+  done: true
+  note: ASSET_PLAN 3.2절에 join() 추가, contract.py ROLLER_RADIUS 주석을 확정으로 고쳤다(값 그대로).
+    selftest A1·A2 다시 통과
 attempts: {}
 evidence: {}
-next_action: 'step 6: README 4절과 ASSET_PLAN ROLLER_RADIUS 문장 갱신'
+next_action: agent.py verify
