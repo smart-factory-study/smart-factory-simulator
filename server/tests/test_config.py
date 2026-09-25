@@ -160,6 +160,30 @@ def test_config_sha256_is_sorted_json_of_merged_config(tmp_path):
         "mqtt": {"url": "mqtt://localhost:1883"},
         "paths": {"image_root": "data", "web_dist": "web/dist", "models_dir": "blender/exports"},
         "logging": {"level": "INFO"},
+        "motor": {"sensor_id": "motor01", "rpm": 1800.0},
+        "bearing": {"balls": 9, "ball_diameter_mm": 7.94, "pitch_diameter_mm": 39.04, "contact_angle_deg": 0.0},
+        "vibration": {
+            "sample_rate_hz": 10000,
+            "chunk_s": 0.1,
+            "severity_exponent": 1.3,
+            "harmonics_g": [0.05, 0.02, 0.01],
+            "harmonic_growth": [0.0, 1.0, 2.0],
+            "harmonic_phases_rad": [0.0, 0.3, 1.1],
+            "unbalance_max_g": 0.4,
+            "impulse_max_g": 3.0,
+            "impulse_outer_weight": 1.0,
+            "impulse_inner_weight": 0.5,
+            "impulse_jitter": 0.01,
+            "resonance_hz": 3200.0,
+            "resonance_decay_s": 0.0006,
+            "noise_g": 0.01,
+            "axis_gain_rot": {"x": 1.0, "y": 0.8, "z": 0.3},
+            "axis_gain_imp": {"x": 0.6, "y": 1.0, "z": 0.2},
+            "axis_phase_rad": {"x": 0.0, "y": 1.5708, "z": 0.7854},
+            "round_decimals": 4,
+            "max_gap_s": 1.0,
+        },
+        "temperature": {"ambient_c": 25.0, "run_rise_c": 12.0, "fault_rise_c": 18.0, "tau_s": 60.0, "noise_c": 0.05},
     }
     text = json.dumps(expected, sort_keys=True, separators=(",", ":"))
     assert config.config_sha256 == hashlib.sha256(text.encode()).hexdigest()
@@ -195,3 +219,68 @@ def test_serve_exits_2_with_key_path_on_unknown_key(tmp_path):
     )
     assert result.returncode == 2
     assert "http.bogus_key" in result.stdout + result.stderr
+
+
+def test_vibration_defaults_load():
+    config = load_config({})
+    assert config.motor.sensor_id == "motor01"
+    assert config.motor.rpm == 1800.0
+    assert (config.bearing.balls, config.bearing.ball_diameter_mm, config.bearing.pitch_diameter_mm) == (9, 7.94, 39.04)
+    assert config.vibration.sample_rate_hz == 10000
+    assert config.vibration.chunk_samples == 1000
+    assert config.vibration.axis_gain_imp.y == 1.0
+    assert config.temperature.tau_s == 60.0
+
+
+@pytest.mark.parametrize(
+    ("overlay", "key_path"),
+    [
+        # fs < 2.5·f_res (2.5 × 3200 = 8000)
+        ("vibration:\n  sample_rate_hz: 7999\n  chunk_s: 1.0\n", "vibration.sample_rate_hz"),
+        ("vibration:\n  resonance_hz: 4001\n", "vibration.sample_rate_hz"),
+        # chunk_s × fs가 정수가 아님
+        ("vibration:\n  chunk_s: 0.10005\n", "vibration.chunk_s"),
+        ("vibration:\n  chunk_s: 0.00005\n", "vibration.chunk_s"),
+        # d ≥ D
+        ("bearing:\n  ball_diameter_mm: 39.04\n", "bearing.ball_diameter_mm"),
+        ("bearing:\n  ball_diameter_mm: 40\n", "bearing.ball_diameter_mm"),
+        # 필드 하나의 범위
+        ("motor:\n  sensor_id: Motor-1\n", "motor.sensor_id"),
+        ("vibration:\n  harmonics_g: [0.05, 0.02]\n", "vibration.harmonics_g"),
+        ("vibration:\n  bogus: 1\n", "vibration.bogus"),
+        ("vibration:\n  axis_gain_rot: {w: 1.0}\n", "vibration.axis_gain_rot.w"),
+        ("vibration:\n  axis_gain_rot: {z: null}\n", "vibration.axis_gain_rot.z"),
+        ("temperature:\n  tau_s: 0\n", "temperature.tau_s"),
+    ],
+)
+def test_vibration_constraints(tmp_path, overlay, key_path):
+    path = write(tmp_path / "overlay.yaml", overlay)
+    with pytest.raises(ConfigError) as err:
+        load_config({"FSIM_CONFIG": str(path)})
+    message = str(err.value)
+    assert message.startswith(key_path + ":") or f"\n{key_path}:" in message, message
+
+
+@pytest.mark.parametrize(
+    "overlay",
+    [
+        "vibration:\n  sample_rate_hz: 8000\n",  # 경계: fs = 2.5·f_res
+        "vibration:\n  chunk_s: 0.05\n",
+        "vibration:\n  sample_rate_hz: 12800\n  chunk_s: 0.125\n",
+        "bearing:\n  ball_diameter_mm: 39.03\n",
+    ],
+)
+def test_vibration_constraints_accept_valid(tmp_path, overlay):
+    load_config({"FSIM_CONFIG": str(write(tmp_path / "overlay.yaml", overlay))})
+
+
+def test_vibration_constraint_errors_are_all_reported(tmp_path):
+    path = write(tmp_path / "overlay.yaml", "vibration:\n  sample_rate_hz: 7001\nbearing:\n  ball_diameter_mm: 50\n")
+    with pytest.raises(ConfigError) as err:
+        load_config({"FSIM_CONFIG": str(path)})
+    lines = str(err.value).splitlines()
+    assert [line.split(":")[0] for line in lines] == [
+        "vibration.sample_rate_hz",
+        "vibration.chunk_s",
+        "bearing.ball_diameter_mm",
+    ]

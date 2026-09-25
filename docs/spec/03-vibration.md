@@ -88,7 +88,7 @@ def splitmix64(x: int) -> int:
 | `vibration.round_decimals` | 4 | |
 | `vibration.max_gap_s` | 1.0 | 5절 |
 
-파생값(기본): BPFO 107.54 Hz, BPFI 162.46 Hz, FTF 11.95 Hz, 2×BSF 141.4 Hz. 설정 검증: `fs ≥ 2.5·f_res`, `chunk_s × fs`가 정수, `d < D`.
+파생값(기본): BPFO 107.54 Hz, BPFI 162.46 Hz, FTF 11.95 Hz, 2×BSF 141.4 Hz. 설정 검증: `fs ≥ 2.5·f_res`, `chunk_s × fs`가 정수, `d < D`(위반하면 `vibration.sample_rate_hz`, `vibration.chunk_s`, `bearing.ball_diameter_mm` 키 경로로 오류). 필드 범위: `impulse_jitter`는 0 이상 0.5 미만(임펄스 순서가 바뀌지 않게), 세 항 목록은 길이 3, `motor.sensor_id`는 A-10 정규식.
 
 ## 4. 온도 모델
 
@@ -145,3 +145,6 @@ snap = (state.motor_rpm, state.severity)          # chunk 0이 시작하는 순�
 - **chunk 불변성**: rpm·s가 일정하면 `generate(0, 2N)`과 `generate(0, N)` + `generate(N, N)`(새 인스턴스, 같은 seed)의 결과가 `atol 1e-9`로 같다. 노이즈도 포함한다.
 - `ThermalModel(params, model_seed, rpm0, s0)`: `step(rpm, s) -> float`(발행값).
 - 성능: chunk 하나(1,000 × 3) 생성이 맥북에서 5 ms 이하. numpy 벡터 연산으로 만들고 임펄스는 chunk당 수십 개라 반복문을 허용한다.
+- `params`는 `ModelParams.from_config(config)`(3·4절 값의 불변 묶음)다. `model.py`는 설정 모듈을 import하지 않는다.
+- 임펄스가 속하는 chunk: 흔들림을 더한 `t_k`가 `[n_start/fs, (n_start+n)/fs)`에 있는 chunk가 그 임펄스를 발생시킨다. 생성기는 race마다 다음 통과 번호 `k`를 기억해 각 `k`를 한 번만 발생시킨다. 처음(또는 `skip_to` 뒤) 시작 번호는 `floor(φ(구간 시작) − 0.5) + 1`이다(흔들림이 주기의 0.5배 미만이라 그보다 앞선 통과는 이미 지났다. 설정 `impulse_jitter < 0.5`). `s = 0`이면 진폭이 0인 임펄스는 그리지 않고 번호만 진행한다.
+- 루프의 시각 계산(목표 시각, `timestamp`, `k_done`)은 정수 ns로 한다(`t0 + k × chunk_s` = `t0 + k·N·10^9 // fs`). 부동소수 오차로 목표보다 먼저 깨거나 격자에서 벗어나지 않게 하기 위해서다. 목표 전에 깨면 남은 시간만큼 다시 잔다.
