@@ -7,6 +7,13 @@ milestones:
       - docs/COMPONENT.md에 미정 표시가 없다
       - agent/config.yaml에 실제로 실행해 본 검증 명령이 있다
       - 사람이 첫 도메인 milestone을 승인했다
+  - id: M1
+    outcome: web이 불러와 배치만 하면 와이어프레임의 3D 생산라인(투입 → 컨베이어 → 연마·세정 장비 → 검사 카메라 → 배출)이 되는 .glb 세트가 있다
+    exit_criteria:
+      - conveyor, polisher, inspection_camera의 .glb가 blender/exports/에 있고, 각 스크립트를 명령줄로 다시 실행하면 바이트 단위로 같은 결과가 나온다
+      - ASSET_PLAN 2.3절의 노드 이름과 기준점이 모두 있고 check_glb.py가 통과한다
+      - 전체 라인 조립 미리보기(blender/renders/line.png)를 사람이 리뷰했다
+    proposed: true
 tasks:
   - id: BOOT-1
     milestone: M0
@@ -26,3 +33,120 @@ tasks:
         text: 사람이 첫 도메인 milestone과 task 분해를 승인했다
         check: {type: manual, how: "PLAN.yaml에 proposed로 추가한 milestone과 task의 proposed 표시를 사람이 제거한다"}
     size: M
+  # M1: 3D 에셋. 근거와 세부 기준은 blender/docs/ASSET_PLAN.md(1절 완료 기준, 5절 작업 순서).
+  - id: ASSET-1
+    milestone: M1
+    type: feature
+    title: 에셋 공용 도구와 기준
+    why: 모델마다 같은 코드를 복사하지 않고, 노드 이름·기준점·재현성 검사를 사람의 눈이 아니라 명령으로 하기 위해 (ASSET_PLAN 3절)
+    depends_on: [BOOT-1]
+    scope: [blender/**]
+    acceptance:
+      - id: A1
+        text: 시험용 모델 스크립트가 명령줄에서 성공하고 GLB와 PNG를 임시 폴더에만 만든다
+        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-selftest\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$out\" && test -f \"$out/selftest.glb\" && test -f \"$out/selftest.png\""}
+      - id: A2
+        text: check_glb.py가 시험용 GLB를 통과시키고, 노드 이름을 하나 뺀 시험용 GLB는 실패시킨다
+        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-check\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$out\" && python3 blender/scripts/check_glb.py selftest --glb \"$out/selftest.glb\" && ! python3 blender/scripts/check_glb.py selftest --glb \"$out/selftest_missing_node.glb\""}
+      - id: A3
+        text: 같은 스크립트를 두 번 실행한 GLB가 바이트 단위로 같다 (ASSET_PLAN 3.5절). 다르면 task를 멈추고 보고한다
+        check: {type: command, run: "a=\"${TMPDIR:-/tmp}/asset-repro-a\"; b=\"${TMPDIR:-/tmp}/asset-repro-b\"; rm -rf \"$a\" \"$b\"; blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$a\" && blender --background --factory-startup --python blender/scripts/_lib/selftest.py -- --out \"$b\" && cmp \"$a/selftest.glb\" \"$b/selftest.glb\""}
+      - id: A4
+        text: blender/exports와 blender/renders에 시험용 파일이 없다
+        check: {type: command, run: "test -z \"$(git status --porcelain blender/exports blender/renders)\""}
+    size: M
+    proposed: true
+  - id: ASSET-2
+    milestone: M1
+    type: feature
+    title: 컨베이어 모델
+    why: 컨베이어의 기준점(belt_*, inspect_point, mount_*)이 라인 전체 배치의 원본이므로 가장 먼저 만든다 (ASSET_PLAN 2.2절, 4절)
+    depends_on: [ASSET-1]
+    scope: [blender/**]
+    acceptance:
+      - id: A1
+        text: 모델 스크립트가 명령줄에서 성공하고 exports/conveyor.glb와 renders/conveyor.png를 만든다
+        check: {type: command, run: "blender --background --factory-startup --python blender/scripts/conveyor.py && test -f blender/exports/conveyor.glb && test -f blender/renders/conveyor.png"}
+      - id: A2
+        text: ASSET_PLAN 3.4절 검사를 통과한다
+        check: {type: command, run: "python3 blender/scripts/check_glb.py conveyor"}
+      - id: A3
+        text: 임시 폴더에 다시 만든 GLB가 commit한 GLB와 바이트 단위로 같다
+        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-conveyor\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/conveyor.py -- --out \"$out\" && cmp \"$out/conveyor.glb\" blender/exports/conveyor.glb"}
+      - id: A4
+        text: 미리보기에서 형상이 스크립트 docstring의 명세와 맞다
+        check: {type: manual, how: "blender/renders/conveyor.png를 보고 docstring의 부품(프레임, 다리, 벨트, 롤러, 드럼, feeder, outlet)이 모두 보이는지, 비례가 어색하지 않은지 판정"}
+      - id: A5
+        text: ASSET_PLAN 2.1절 라인 치수를 확정해 contract.py와 ASSET_PLAN에 같은 값으로 적었다
+        check: {type: manual, how: "contract.py와 ASSET_PLAN 2.1절의 벨트 폭·높이·길이, 장비·검사 지점 위치를 사람이 미리보기와 함께 승인"}
+    size: M
+    proposed: true
+  - id: ASSET-3
+    milestone: M1
+    type: feature
+    title: 연마·세정 장비 모델
+    why: 진동(body 흔들림)과 회전(rotor)을 보여 줄 장비이며, 불량 원인 가정의 중심이다 (ARCHITECTURE 2절, ASSET_PLAN D3)
+    depends_on: [ASSET-2]
+    scope: [blender/**]
+    acceptance:
+      - id: A1
+        text: 모델 스크립트가 명령줄에서 성공하고 exports/polisher.glb와 renders/polisher.png를 만든다
+        check: {type: command, run: "blender --background --factory-startup --python blender/scripts/polisher.py && test -f blender/exports/polisher.glb && test -f blender/renders/polisher.png"}
+      - id: A2
+        text: ASSET_PLAN 3.4절 검사를 통과한다
+        check: {type: command, run: "python3 blender/scripts/check_glb.py polisher"}
+      - id: A3
+        text: 임시 폴더에 다시 만든 GLB가 commit한 GLB와 바이트 단위로 같다
+        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-polisher\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/polisher.py -- --out \"$out\" && cmp \"$out/polisher.glb\" blender/exports/polisher.glb"}
+      - id: A4
+        text: 미리보기에서 형상이 스크립트 docstring의 명세와 맞다
+        check: {type: manual, how: "blender/renders/polisher.png를 보고 고정부(다리, 받침), 문형 프레임, 모터 하우징, 세정 노즐, 연마 헤드가 보이는지, 비례가 어색하지 않은지 판정"}
+      - id: A5
+        text: body와 rotor가 분리되어 있고 rotor는 body의 자식, 고정부는 body 밖에 있다
+        check: {type: command, run: "python3 blender/scripts/check_glb.py polisher"}
+    size: M
+    proposed: true
+  - id: ASSET-4
+    milestone: M1
+    type: feature
+    title: 검사 카메라 모델
+    why: web의 캡처 카메라가 capture_origin 위치에 놓이므로, 카메라가 검사 지점 바로 위에 있어야 한다 (ASSET_PLAN 2.3절)
+    depends_on: [ASSET-2]
+    scope: [blender/**]
+    acceptance:
+      - id: A1
+        text: 모델 스크립트가 명령줄에서 성공하고 exports/inspection_camera.glb와 renders/inspection_camera.png를 만든다
+        check: {type: command, run: "blender --background --factory-startup --python blender/scripts/inspection_camera.py && test -f blender/exports/inspection_camera.glb && test -f blender/renders/inspection_camera.png"}
+      - id: A2
+        text: ASSET_PLAN 3.4절 검사를 통과한다
+        check: {type: command, run: "python3 blender/scripts/check_glb.py inspection_camera"}
+      - id: A3
+        text: 임시 폴더에 다시 만든 GLB가 commit한 GLB와 바이트 단위로 같다
+        check: {type: command, run: "out=\"${TMPDIR:-/tmp}/asset-inspection-camera\"; rm -rf \"$out\"; blender --background --factory-startup --python blender/scripts/inspection_camera.py -- --out \"$out\" && cmp \"$out/inspection_camera.glb\" blender/exports/inspection_camera.glb"}
+      - id: A4
+        text: 미리보기에서 형상이 스크립트 docstring의 명세와 맞다
+        check: {type: manual, how: "blender/renders/inspection_camera.png를 보고 기둥, 암, 카메라 하우징, 렌즈, 링 조명이 보이는지, 비례가 어색하지 않은지 판정"}
+      - id: A5
+        text: mount_camera에 배치했을 때 capture_origin의 수평 위치가 inspect_point와 1 mm 안에서 같고 벨트 윗면보다 위에 있다
+        check: {type: command, run: "python3 blender/scripts/check_glb.py --assembly"}
+    size: S
+    proposed: true
+  - id: ASSET-5
+    milestone: M1
+    type: feature
+    title: 라인 조립 미리보기와 에셋 문서 정리
+    why: web 전에 전체 라인의 비례와 가독성을 한 번 거르고, 모델 목록 상태를 실제와 맞춘다 (ASSET_PLAN 3.3절, 7절)
+    depends_on: [ASSET-3, ASSET-4]
+    scope: [blender/**]
+    acceptance:
+      - id: A1
+        text: line_preview.py가 exports의 GLB를 배치해 renders/line.png를 만든다
+        check: {type: command, run: "blender --background --factory-startup --python blender/scripts/line_preview.py && test -f blender/renders/line.png"}
+      - id: A2
+        text: 조립한 라인의 비례와 가독성이 시연에 맞다
+        check: {type: manual, how: "renders/line.png 원본과 약 750 px 축소본에서 칩이 식별되는지, 장비가 칩 경로를 가리지 않는지, 롤러·칩 이동만으로 가동이 읽힐 것 같은지(D4) 판정"}
+      - id: A3
+        text: README 4절 모델 목록의 상태와 D2(feeder·outlet은 컨베이어 스크립트 안)가 반영되었다
+        check: {type: command, run: "! grep -q '미착수' blender/README.md"}
+    size: S
+    proposed: true

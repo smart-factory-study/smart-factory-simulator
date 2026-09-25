@@ -9,11 +9,13 @@ steps:
   done: true
 - do: 실행 가능한 검증 명령을 찾아 실제로 실행하고 통과한 것만 agent/config.yaml verify에 추가
   check: A2
-  done: false
+  done: true
+  note: agent/core 도구 테스트(unittest)도 실행해 통과했지만 도메인 검증이 아니고 CI가 이미 실행하므로 verify에는 validate.py만
+    넣음
 - do: 'agent/PLAN.yaml에 에셋 milestone(M1)과 ASSET-1~5 task를 blender/docs/ASSET_PLAN.md
     5절 기준으로 proposed: true로 추가'
   check: python3 agent/core/tools/validate.py --remote
-  done: false
+  done: true
 attempts: {}
 evidence: {}
-next_action: 'step 2: agent/config.yaml verify에 validate.py 추가'
+next_action: agent.py verify 실행
