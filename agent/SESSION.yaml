@@ -1,8 +1,29 @@
-task: null
-phase: null
-base_commit: null
-started_at: null
-steps: []
+task: SRV-1
+phase: plan
+base_commit: bb2c0fb74b16c5ca62fa38c63145e4b33aea8f90
+started_at: '2026-09-25T13:27:32Z'
+steps:
+  - do: 저장소 루트 .gitignore에 spec 09 8절 항목 추가
+    check: A6
+    done: false
+  - do: server/pyproject.toml(pytest 설정), requirements(D-11 버전 ==), Makefile venv(D-47 .pth)·server-test
+    check: A8
+    done: false
+  - do: config.py와 config/default.yaml(SRV-1 절 seed·http·mqtt.url·paths·logging), 병합·환경 변수·extra forbid·종료 코드 2·config_sha256
+    check: A2, A5
+    done: false
+  - do: clock.py(Clock, SystemClock, iso_ms)와 seeds.py(splitmix64)
+    check: A3
+    done: false
+  - do: app.py create_app(config, publisher, clock)과 lifespan(9절 1·2·8번), /healthz, __main__.py serve
+    check: A4
+    done: false
+  - do: tests/conftest.py(FakeClock, FakePublisher, tmp_image_root, app_client)와 테스트
+    check: A1
+    done: false
+  - do: agent/config.yaml verify에 server-unit 추가, 09-runtime.md 4절 D-47 한 줄 보충, validate.py --remote
+    check: A7
+    done: false
 attempts: {}
 evidence: {}
-next_action: null
+next_action: step 1 .gitignore 작성
