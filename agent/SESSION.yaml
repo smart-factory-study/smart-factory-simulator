@@ -13,7 +13,9 @@ steps:
 - do: 'api/ws.py: 메시지 모델, 렌더러 세션·교체(superseded 4001), hello·state·product.spawn 대기열, visibility·fault_level.set·error,
     종료 시 1001 + status 주기 작업(1초 state)과 즉시 state + test_ws.py'
   check: A1, A2
-  done: false
+  done: true
+  note: status 작업은 app.py의 StatusTask(콜백 목록, SRV-6이 Line Status 발행을 add)로 두고 app.state.status_task에 따로
+    보관했다. 밀린 주기를 몰아서 실행하지 않도록 Claude가 보정하고 테스트를 더했다
 - do: 'api/http.py: 06 3절 표(이미지 제외), /models/{name}.glb, 정적 파일·index.html fallback·503, 오류 형식(invalid_request)
     + test_http.py'
   check: A3
@@ -23,4 +25,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: step 3(api/ws.py, status 주기 작업)을 Codex에 위임
+next_action: step 4(api/http.py)를 Codex에 위임

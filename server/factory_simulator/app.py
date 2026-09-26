@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from factory_simulator.api.http import router as http_router
+from factory_simulator.api.ws import RendererHub, router as ws_router
 from factory_simulator.clock import Clock
 from factory_simulator.config import Config
 from factory_simulator.products.ids import startup_product_seq
@@ -19,6 +20,39 @@ from factory_simulator.state import LineState
 from factory_simulator.vibration.loop import VibrationLoop
 
 log = logging.getLogger(__name__)
+_NS = 1_000_000_000
+
+
+class StatusTask:
+    """절대 목표 시각마다 등록된 상태 발행 콜백을 실행한다."""
+
+    def __init__(self, clock: Clock, period_s: float) -> None:
+        self.clock = clock
+        self.period_ns = round(period_s * _NS)
+        self.callbacks: list[Callable[[], None]] = []
+
+    def add(self, callback: Callable[[], None]) -> None:
+        """WebSocket heartbeat나 MQTT Line Status 발행기를 등록한다."""
+        self.callbacks.append(callback)
+
+    async def run(self) -> None:
+        """늦은 경우 즉시 실행하고, 콜백 예외가 나도 다음 주기를 계속한다."""
+        start_ns = round(self.clock.mono() * _NS)
+        k = 0
+        while True:
+            k += 1
+            target_ns = start_ns + k * self.period_ns
+            delay_ns = target_ns - round(self.clock.mono() * _NS)
+            await self.clock.sleep(max(0, delay_ns) / _NS)
+            for callback in list(self.callbacks):
+                try:
+                    callback()
+                except Exception:
+                    log.exception("status 주기 콜백 실패")
+            # 여러 주기가 밀렸으면(호스트 잠자기 등) 밀린 주기를 몰아서 실행하지 않고 다음 목표로 넘어간다.
+            now_ns = round(self.clock.mono() * _NS)
+            if now_ns >= start_ns + (k + 1) * self.period_ns:
+                k = (now_ns - start_ns) // self.period_ns
 
 
 def prepare_image_root(config: Config) -> None:
@@ -32,7 +66,8 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
     """설정·발행기·시계를 주입받아 앱을 만든다. 설정 로드와 로그 설정(9절 1번)은 호출자가 한다.
 
     `periodic=False`면 주기 작업을 띄우지 않는다(테스트가 `app.state.scheduler.tick`을 직접 부를 때).
-    기동하면 `app.state.line_state`, `app.state.scheduler`, `app.state.vibration`이 생긴다.
+    기동하면 `app.state.line_state`, `app.state.scheduler`, `app.state.vibration`,
+    `app.state.ws_hub`, `app.state.status_beats`가 생긴다.
     """
 
     @asynccontextmanager
@@ -44,15 +79,23 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
         state = LineState(config, product_seq=product_seq)
         scheduler = Scheduler(config, state, clock)
         vibration = VibrationLoop(config, state, publisher, clock)
+        hub = RendererHub(config, state, scheduler, clock)
+        status_beats = StatusTask(clock, config.line.status_period_s)
+        status_beats.add(hub.heartbeat)
         app.state.line_state = state
         app.state.scheduler = scheduler
         app.state.vibration = vibration
+        app.state.ws_hub = hub
+        app.state.status_beats = status_beats
         tasks: list[asyncio.Task[None]] = []
+        status_task: asyncio.Task[None] | None = None
         if periodic:
-            # 9절 8번: 주기 작업(tick, vibration. status는 SRV-4)
+            # 9절 8번: tick·vibration·status 주기 작업을 시작한다.
             tasks.append(asyncio.create_task(scheduler.run(), name="tick"))
             tasks.append(asyncio.create_task(vibration.run(), name="vibration"))
+            status_task = asyncio.create_task(status_beats.run(), name="status")
         app.state.tasks = tasks
+        app.state.status_task = status_task
         log.info(
             "기동: mode=interactive port=%d broker=%s image_root=%s seed=%d config_sha256=%s product_seq=%d",
             config.http.port,
@@ -68,7 +111,11 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
             # 종료 1번: 주기 작업 취소
             for task in tasks:
                 task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+            if status_task is not None:
+                status_task.cancel()
+            await asyncio.gather(*tasks, *([status_task] if status_task is not None else []), return_exceptions=True)
+            # 종료 2번: 렌더러 WebSocket을 코드 1001로 닫는다.
+            await hub.close_all(1001)
             log.info("종료")
 
     app = FastAPI(title="factory-simulator", lifespan=lifespan)
@@ -76,4 +123,5 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
     app.state.publisher = publisher
     app.state.clock = clock
     app.include_router(http_router)
+    app.include_router(ws_router)
     return app
