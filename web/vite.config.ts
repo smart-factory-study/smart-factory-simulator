@@ -14,6 +14,10 @@ export default defineConfig({
       "/healthz": { target: SERVER },
     },
   },
+  build: {
+    // three(약 600 kB)가 한 chunk에 들어가 기본 경고 기준 500 kB를 넘는다. 시연용 단일 페이지라 나누지 않는다.
+    chunkSizeWarningLimit: 1000,
+  },
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
