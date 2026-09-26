@@ -12,6 +12,8 @@ import {
   SRGBColorSpace,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { paintShapes } from "../defects/paint";
+import type { ShapeItem } from "../defects/shapes";
 import { mulberry32, uniform, type Rng } from "../util/prng";
 
 export const CANVAS_WIDTH = 1024;
@@ -110,9 +112,9 @@ export class Chip {
 
   constructor(
     readonly look: ChipLook,
-    renderSeed: number,
+    private readonly renderSeed: number,
     private readonly anisotropy: number,
-    doc: Document = document,
+    private readonly doc: Document = document,
   ) {
     const [L, W, T] = look.size;
     this.body = new Mesh(
@@ -122,14 +124,7 @@ export class Chip {
     this.body.castShadow = true;
     this.body.receiveShadow = true;
 
-    const canvas = doc.createElement("canvas");
-    const { width, height } = canvasSize(look);
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("canvas 2d context를 만들 수 없습니다");
-    paintBase(ctx, look, mulberry32(renderSeed));
-    this.goodTexture = makeTexture(canvas, anisotropy);
+    this.goodTexture = makeTexture(this.paint([]), anisotropy);
 
     // plane의 +x → +X(u), +y → −Z(v): x축으로 −90° 눕힌다. canvas 위쪽이 v = +W/2다.
     this.top = new Mesh(
@@ -143,7 +138,25 @@ export class Chip {
     this.object.add(this.body, this.top);
   }
 
-  /** 결함 텍스처 canvas (WEB-3가 투입 때 그려 넘긴다). 표시는 showDefect에서 */
+  /** 양품 그림(같은 render_seed) 위에 items를 그린 canvas */
+  private paint(items: readonly ShapeItem[]): HTMLCanvasElement {
+    const canvas = this.doc.createElement("canvas");
+    const { width, height } = canvasSize(this.look);
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("canvas 2d context를 만들 수 없습니다");
+    paintBase(ctx, this.look, mulberry32(this.renderSeed));
+    if (items.length > 0) paintShapes(ctx, this.look, items);
+    return canvas;
+  }
+
+  /** 투입 때 결함 텍스처를 만든다(07 4절: 양품·결함 두 장). 표시는 showDefect에서 */
+  setDefectShapes(items: readonly ShapeItem[]): void {
+    this.setDefectCanvas(this.paint(items));
+  }
+
+  /** 결함 텍스처 canvas. 표시는 showDefect에서 */
   setDefectCanvas(canvas: HTMLCanvasElement): void {
     this.defectTexture?.dispose();
     this.defectTexture = makeTexture(canvas, this.anisotropy);
