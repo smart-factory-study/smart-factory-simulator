@@ -19,10 +19,12 @@ steps:
 - do: 'api/http.py: 06 3절 표(이미지 제외), /models/{name}.glb, 정적 파일·index.html fallback·503, 오류 형식(invalid_request)
     + test_http.py'
   check: A3
-  done: false
+  done: true
+  note: '06에 구현으로 정한 세부를 적었다: 즉시 state 대상 필드, WebSocket 오류 코드 기준, invalid_reason, not_found·method_not_allowed·web_build_missing,
+    /api/·/models/ 아래 없는 경로는 404, web_dist 없으면 모든 정적 경로 503'
 - do: make server-test 전체 통과 확인
   check: A4
   done: false
 attempts: {}
 evidence: {}
-next_action: step 4(api/http.py)를 Codex에 위임
+next_action: make server-test 후 step 5 done, verify

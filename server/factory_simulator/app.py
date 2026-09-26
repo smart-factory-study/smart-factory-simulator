@@ -8,8 +8,11 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
-from factory_simulator.api.http import router as http_router
+from factory_simulator.api.http import ApiError, router as http_router, static_router
 from factory_simulator.api.ws import RendererHub, router as ws_router
 from factory_simulator.clock import Clock
 from factory_simulator.config import Config
@@ -122,6 +125,24 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
     app.state.config = config
     app.state.publisher = publisher
     app.state.clock = clock
+
+    @app.exception_handler(ApiError)
+    async def api_error_handler(request, exc: ApiError) -> JSONResponse:
+        return JSONResponse({"error": {"code": exc.code, "message": exc.message}}, status_code=exc.status)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(request, exc: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            {"error": {"code": "invalid_request", "message": "요청 형식이 올바르지 않습니다"}}, status_code=422
+        )
+
+    @app.exception_handler(HTTPException)
+    async def http_error_handler(request, exc: HTTPException) -> JSONResponse:
+        code = "not_found" if exc.status_code == 404 else "method_not_allowed" if exc.status_code == 405 else "http_error"
+        message = "경로를 찾을 수 없습니다" if exc.status_code == 404 else "허용되지 않는 메서드입니다" if exc.status_code == 405 else "HTTP 요청을 처리할 수 없습니다"
+        return JSONResponse({"error": {"code": code, "message": message}}, status_code=exc.status_code)
+
     app.include_router(http_router)
     app.include_router(ws_router)
+    app.include_router(static_router)
     return app
