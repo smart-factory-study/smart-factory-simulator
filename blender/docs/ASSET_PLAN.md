@@ -131,7 +131,7 @@ blender/scripts/
 | `material(name)` | `contract.py` 팔레트에서 Principled BSDF 재질을 만든다. Workbench 미리보기에 같은 색이 보이도록 Viewport Display 색·Metallic·Roughness도 같은 값으로 둔다. 이미 있으면 재사용한다 |
 | `finalize(root)` | 모든 객체의 scale·rotation을 적용하고, 부모를 `root`로 묶는다. 회전 노드(`rotor`, `roller_*`)는 원점을 회전축에 둔 채 적용한다 |
 | `export_glb(name)` | `exports/<name>.glb`로 내보낸다. 옵션: GLB, `+Y Up`, 선택 객체만이 아니라 씬 전체, 카메라·조명 제외, 애니메이션 제외, extras 제외, Draco 끔 |
-| `render_preview(name)` | 고정된 3/4 시점 카메라와 조명을 **임시로** 추가해 `renders/<name>.png`를 렌더하고, 추가한 카메라·조명은 지운다. 내보내기 뒤에 호출하므로 `.glb`에 들어가지 않는다 |
+| `render_preview(name)` | 고정된 3/4 시점 카메라와 조명을 **임시로** 추가해 `renders/<name>.png`를 렌더하고, 추가한 카메라·조명은 지운다. 내보내기 뒤에 호출하므로 `.glb`에 들어가지 않는다. 기본은 바운딩 구가 들어오는 거리(`fit="sphere"`)이고, `direction`과 `fit="box"`(바운딩 박스 꼭짓점이 화면에 꽉 차는 거리와 조준점)를 줄 수 있다(3.3절) |
 
 그 밖에 `run(main)`(예외가 나면 종료 코드 1. `blender --background --python`은 스크립트 예외에도 0으로 끝나기 때문이다), 형상 도우미 `empty()`·`box()`·`cylinder()`·`join()`(부품 여러 개를 첫 부품의 원점을 유지한 한 노드로 합친다. ASSET-2), `--out` 처리(`out_dir()`, `glb_path()`, `png_path()`)를 둔다. 사용 예는 `_lib/selftest.py`다.
 
@@ -142,6 +142,8 @@ blender/scripts/
 `line_preview.py`는 모델을 새로 만들지 않고 `exports/*.glb`를 불러와 2.2절 규칙(컨베이어는 원점, 장비는 `mount_*` 위치)대로 배치한 뒤 `renders/line.png`를 렌더한다. web이 하게 될 배치를 Blender에서 먼저 흉내 내는 것이다. 칩 자리에는 2.1절 크기의 상자를 `belt_start`부터 0.30 m 간격으로 임시로 놓아 크기 비례를 본다. 이 상자는 내보내지 않는다.
 
 와이어프레임의 3D 영역은 화면 전체보다 좁다. 1280 × 800 이미지로 보면 칩이 실제보다 잘 보일 수 있으므로, 사람 리뷰는 원본과 함께 와이어프레임 3D 영역 폭(약 750 px)으로 줄인 이미지로도 한다. 와이어프레임의 장비 위치(약 40%, 76%)는 도식이며 실측이 아니다. 비율은 이 미리보기로 정한다.
+
+ASSET-5 결과: 칩 자리 상자는 `belt_start`부터 벨트 끝 전까지 10개다(첫 상자는 투입부 터널 안이라 가려진다). 라인은 길고 가늘어 모델 미리보기의 바운딩 구 맞춤으로는 화면의 일부만 차므로, 앞(−Y)·오른쪽(+X)·위 방향(`LINE_DIRECTION`)에서 보고 `render_preview(..., fit="box")`로 라인이 화면 가로에 꽉 차게 맞춘다. glTF importer가 만든 재질은 Workbench 표시색이 없으므로 Principled BSDF 값을 표시색으로 옮긴다. 렌더 설정은 모델 미리보기와 같고(메타데이터 없음) 두 번 실행한 PNG가 바이트 동일하다.
 
 ### 3.4 검사 스크립트
 

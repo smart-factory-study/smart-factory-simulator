@@ -5,6 +5,7 @@
 # 추가 시점과 명령은 docs/spec/10-verification.md 4절에 고정되어 있다(DECISIONS D-05).
 verify:
   - {name: agent-files, run: "python3 agent/core/tools/validate.py"}
+  - {name: assets, run: "python3 blender/scripts/check_glb.py conveyor && python3 blender/scripts/check_glb.py polisher && python3 blender/scripts/check_glb.py inspection_camera && python3 blender/scripts/check_glb.py --assembly"}
   - {name: server-unit, run: "make server-test"}
   - {name: web, run: "make web-check"}
 
