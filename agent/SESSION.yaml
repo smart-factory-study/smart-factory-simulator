@@ -26,7 +26,7 @@ steps:
   note: 첫 hello에서 에셋을 한 번 불러온다. 씬 준비 전 product.spawn은 보관했다가 만든다(위치가 line_time으로 정해지므로). 칩 목록 관리는 scene/flow.ts로 분리하고 07 1절 트리에 추가했다. three 때문에 vite chunk 경고 기준을 1000 kB로 올렸다
 - do: make web-check 전체와 vite build 결과 확인
   check: A3
-  done: false
+  done: true
 attempts: {}
 evidence: {}
-next_action: 'step 7: make web-check 전체 확인'
+next_action: agent.py verify
