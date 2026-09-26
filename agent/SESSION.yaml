@@ -1,32 +1,8 @@
-task: SRV-4
-phase: execute
-base_commit: dc88b2899ffa8d51749553cd996ddc0c79f5131a
-started_at: '2026-09-26T02:50:12Z'
-steps:
-- do: 설정 render·capture 절을 config/default.yaml과 pydantic 모델, test_config 기대 dict에 추가(07 10절 값)
-  check: server/.venv/bin/python -m pytest -q server/tests/test_config.py
-  done: true
-- do: 'control.py: 제어 공통 처리기(05 4절 공통 부분, source local, command_id local-+12자리, last_command 기록) + test_control.py,
-    02 2절 모듈 배치에 반영'
-  check: server/.venv/bin/python -m pytest -q server/tests/test_control.py
-  done: true
-- do: 'api/ws.py: 메시지 모델, 렌더러 세션·교체(superseded 4001), hello·state·product.spawn 대기열, visibility·fault_level.set·error,
-    종료 시 1001 + status 주기 작업(1초 state)과 즉시 state + test_ws.py'
-  check: A1, A2
-  done: true
-  note: status 작업은 app.py의 StatusTask(콜백 목록, SRV-6이 Line Status 발행을 add)로 두고 app.state.status_task에 따로
-    보관했다. 밀린 주기를 몰아서 실행하지 않도록 Claude가 보정하고 테스트를 더했다
-- do: 'api/http.py: 06 3절 표(이미지 제외), /models/{name}.glb, 정적 파일·index.html fallback·503, 오류 형식(invalid_request)
-    + test_http.py'
-  check: A3
-  done: true
-  note: '06에 구현으로 정한 세부를 적었다: 즉시 state 대상 필드, WebSocket 오류 코드 기준, invalid_reason, not_found·method_not_allowed·web_build_missing,
-    /api/·/models/ 아래 없는 경로는 404, web_dist 없으면 모든 정적 경로 503'
-- do: make server-test 전체 통과 확인
-  check: A4
-  done: true
-  note: '191 passed. 실제 uvicorn으로도 확인: /healthz, /, /models/conveyor.glb, POST /api/conveyor, 두 번째 WebSocket
-    연결에 superseded 뒤 4001'
+task: null
+phase: null
+base_commit: null
+started_at: null
+steps: []
 attempts: {}
 evidence: {}
-next_action: agent.py verify
+next_action: null
