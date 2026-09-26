@@ -65,7 +65,8 @@ export class Uploader {
     return "failed";
   }
 
-  private fail(message: string, cause?: unknown): void {
+  /** 요청 전에 실패한 경우(JPEG 인코딩 실패 등)도 같은 실패 수에 센다 */
+  fail(message: string, cause?: unknown): void {
     if (cause === undefined) this.log.error(message);
     else this.log.error(message, cause);
     this.failed += 1;

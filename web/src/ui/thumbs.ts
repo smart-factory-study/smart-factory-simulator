@@ -6,6 +6,7 @@ export const THUMB_COUNT = 6;
 
 export class Thumbs {
   private shown: string[] = [];
+  private ids: string[] = [];
   private readonly cells: { root: HTMLElement; img: HTMLElement; label: HTMLElement }[] = [];
 
   constructor(private readonly doc: Document, container: HTMLElement) {
@@ -28,8 +29,14 @@ export class Thumbs {
     return this.cells[index]?.img;
   }
 
+  /** 칸에 보이는 product_id (빈 칸이면 undefined) */
+  productId(index: number): string | undefined {
+    return this.ids[index];
+  }
+
   update(products: readonly RecentProduct[]): void {
     const items = products.slice(0, THUMB_COUNT);
+    this.ids = items.map((p) => p.product_id);
     const key = items.map((p) => p.product_id + " " + p.image_url);
     if (key.length === this.shown.length && key.every((k, i) => k === this.shown[i])) return;
     this.shown = key;
