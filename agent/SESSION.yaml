@@ -1,8 +1,29 @@
-task: null
-phase: null
-base_commit: null
-started_at: null
-steps: []
+task: WEB-2
+phase: plan
+base_commit: f4b91e5a9a1db786bbdf225471afca0b4e595b28
+started_at: '2026-09-26T03:00:24Z'
+steps:
+  - do: "scene/kinematics.ts: 순수 stepChip(d, defectDist·inspectDist·endDist 판정을 한 번씩, 큰 dt에서도 모두)과 tests/kinematics.test.ts"
+    check: A1
+    done: false
+  - do: "scene/assets.ts: REQUIRED_NODES, 노드 찾기·누락 목록, 장비 배치(updateMatrixWorld), Layout 계산, GLTFLoader 병렬 로드와 tests/assets.test.ts(실제 GLB 노드 이름, 합성 트리 Layout)"
+    check: A2
+    done: false
+  - do: "scene/stage.ts: renderer·조명·바닥·시점 카메라·OrbitControls(07 2절), 크기 조정, WebGL 실패 처리"
+    check: "npm run typecheck"
+    done: false
+  - do: "scene/chip.ts: RoundedBoxGeometry 몸체와 윗면 canvas 양품 텍스처(07 4절), 결함 텍스처 자리, dispose"
+    check: "npm run typecheck"
+    done: false
+  - do: "scene/machines.ts: 롤러·rotor 회전, body 흔들림(07 6절), 센서 라벨 투영"
+    check: "npm run typecheck"
+    done: false
+  - do: "main.ts: 에셋 로드·누락 overlay, product.spawn → 칩 생성, rAF 루프(dt 상한 0.1초), 새 hello에서 칩 비움"
+    check: A3
+    done: false
+  - do: "make web-check 전체와 vite build 결과 확인"
+    check: A3
+    done: false
 attempts: {}
 evidence: {}
-next_action: null
+next_action: "step 1: web/src/scene/kinematics.ts와 web/tests/kinematics.test.ts 작성"
