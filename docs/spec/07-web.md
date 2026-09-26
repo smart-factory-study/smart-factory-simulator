@@ -25,6 +25,7 @@ web/
 │  ├─ scene/stage.ts       # renderer, 조명, 바닥, 시점 카메라, 컨트롤
 │  ├─ scene/kinematics.ts  # 칩 위치·결함 표시·캡처·제거 판정 (순수)
 │  ├─ scene/chip.ts        # 칩 메시와 윗면 텍스처 (4절)
+│  ├─ scene/flow.ts        # 벨트 위 칩 목록: spawn → stepChip 판정 적용 → 제거 (3절)
 │  ├─ scene/machines.ts    # 롤러·헤드 회전, body 흔들림 (6절)
 │  ├─ defects/shapes.ts    # 결함 파라미터 → 그릴 도형과 로컬 AABB (순수)
 │  ├─ defects/paint.ts     # 도형을 canvas에 그림
