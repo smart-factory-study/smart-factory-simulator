@@ -15,10 +15,11 @@ steps:
 - do: products/service.py(04 7절 1~8 순서, 검증 순서 id → in_flight → Content-Type → 크기 → JPEG → bbox, D-37 롤백), api/http.py 업로드 POST(원본 바이트, query bbox)·이미지
     GET + test_upload.py, test_http.py::test_image_get
   check: A1, A2, A3, A4, A5, A6
-  done: false
+  done: true
+  note: Codex CLI 구현. 리뷰에서 Claude가 test_error_codes를 parametrize+중첩 조건에서 한 함수의 명시적 절로 재구성(모든 코드와 겹침 순서 검사 유지), reject를 NoReturn으로 표기
 - do: make server-test 전체 통과 확인
   check: A7
   done: false
 attempts: {}
 evidence: {}
-next_action: step 3(service.py, 업로드 POST·이미지 GET, test_upload.py)을 Codex에 위임
+next_action: 'step 4: make server-test 확인 후 commit, agent.py verify'

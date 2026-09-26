@@ -19,6 +19,7 @@ from factory_simulator.config import Config
 from factory_simulator.products.ids import startup_product_seq
 from factory_simulator.products.ground_truth import GroundTruthWriter
 from factory_simulator.products.scheduler import Scheduler
+from factory_simulator.products.service import ProductService
 from factory_simulator.products.storage import ImageStore
 from factory_simulator.publisher import Publisher
 from factory_simulator.state import LineState
@@ -73,7 +74,7 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
     `periodic=False`면 주기 작업을 띄우지 않는다(테스트가 `app.state.scheduler.tick`을 직접 부를 때).
     기동하면 `app.state.line_state`, `app.state.scheduler`, `app.state.vibration`,
     `app.state.ws_hub`, `app.state.status_beats`, `app.state.image_store`,
-    `app.state.ground_truth`가 생긴다.
+    `app.state.ground_truth`, `app.state.products`가 생긴다.
     """
 
     @asynccontextmanager
@@ -87,6 +88,7 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
         ground_truth.open()
         # 9절 6번: LineState 생성. listener는 WebSocket·MQTT task가 등록한다.
         state = LineState(config, product_seq=product_seq)
+        products = ProductService(config, state, image_store, ground_truth, publisher, clock)
         scheduler = Scheduler(config, state, clock)
         vibration = VibrationLoop(config, state, publisher, clock)
         hub = RendererHub(config, state, scheduler, clock)
@@ -99,6 +101,7 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
         app.state.status_beats = status_beats
         app.state.image_store = image_store
         app.state.ground_truth = ground_truth
+        app.state.products = products
         tasks: list[asyncio.Task[None]] = []
         status_task: asyncio.Task[None] | None = None
         if periodic:
