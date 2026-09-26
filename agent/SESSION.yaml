@@ -29,7 +29,10 @@ steps:
   done: true
 - do: conftest.py broker fixture(D-09 명령, 할당 포트 읽기)와 test_mqtt_broker.py
   check: A2, A3, A4, A5, A6, A7
-  done: false
+  done: true
+  note: 'Docker는 sandbox 밖에서 Claude가 실행(10 passed, 약 14초, 3회 연속 통과). 재시작 테스트만 빈 포트
+    고정(-p 127.0.0.1:<port>:1883, D-49: docker restart가 임의 포트를 바꿈). 리뷰에서 재시작 테스트가 재시작
+    이후 timestamp의 Line Status만 세도록 강화'
 - do: Makefile server-docker-test, agent/config.yaml verify server-docker 추가 후 validate.py
     --remote
   check: A8, A9
