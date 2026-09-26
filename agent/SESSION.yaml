@@ -10,7 +10,9 @@ steps:
     3 뒤 step 5에서 한다. .dockerignore에 __pycache__·.pytest_cache·.env를 더했다
 - do: compose.yaml, docker/mosquitto.conf(09 6절), .env.example(09 3절) 작성
   check: A7, A2, A5 일부
-  done: false
+  done: true
+  note: A7 통과(factory-simulator, 127.0.0.1:8000, 127.0.0.1:1883). .env.example에 compose
+    변수(FSIM_*, GIT_COMMIT)와 FSIM_DEFAULT_CONFIG·FSIM_CONFIG도 적었다
 - do: scripts/conveyor.sh(A-11 JSON, command_id demo-<epoch ms>)와 scripts/mqtt_watch.sh(--sensor)
     작성
   check: A3, A5
@@ -23,4 +25,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 2: compose.yaml, docker/mosquitto.conf, .env.example'
+next_action: 'step 3: scripts/conveyor.sh와 scripts/mqtt_watch.sh'

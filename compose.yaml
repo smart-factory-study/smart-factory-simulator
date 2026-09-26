@@ -1,0 +1,22 @@
+# spec 09 6절. 이 Component 단독 개발·시연용 compose (D-33). 시스템 구성은 integration 소유(AGREEMENTS A-17).
+# 기본: docker compose up -d --build → http://localhost:8000, broker 127.0.0.1:1883.
+# 호스트 포트는 FSIM_HTTP_PORT, FSIM_MQTT_PORT로 바꾼다. 볼륨까지 비우려면 docker compose down -v.
+name: factory-simulator
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.1.2-alpine
+    volumes: ["./docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    ports: ["127.0.0.1:${FSIM_MQTT_PORT:-1883}:1883"]
+  factory-simulator:
+    build:
+      context: .
+      args: {GIT_COMMIT: "${GIT_COMMIT:-unknown}"}
+    image: factory-simulator:local
+    environment:
+      MQTT_URL: mqtt://mosquitto:1883
+      IMAGE_ROOT: /data
+    ports: ["127.0.0.1:${FSIM_HTTP_PORT:-8000}:8000"]
+    volumes: ["image-storage:/data"]
+    depends_on: [mosquitto]
+volumes:
+  image-storage: {}
