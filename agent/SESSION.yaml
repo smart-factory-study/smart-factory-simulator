@@ -14,7 +14,7 @@ steps:
   done: true
 - do: capture/bbox.ts(projectBounds)와 tests/bbox.test.ts
   check: A3
-  done: false
+  done: true
 - do: capture/upload.ts(fetch 주입, 재시도 없음, 실패 수)와 tests/upload.test.ts
   check: A5
   done: false
