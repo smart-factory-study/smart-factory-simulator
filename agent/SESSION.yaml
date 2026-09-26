@@ -19,7 +19,7 @@ steps:
   done: true
 - do: 'scene/machines.ts: 롤러·rotor 회전, body 흔들림(07 6절), 센서 라벨 투영'
   check: npm run typecheck
-  done: false
+  done: true
 - do: 'main.ts: 에셋 로드·누락 overlay, product.spawn → 칩 생성, rAF 루프(dt 상한 0.1초), 새 hello에서 칩 비움'
   check: A3
   done: false
@@ -28,4 +28,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 5: web/src/scene/machines.ts 작성'
+next_action: 'step 6: web/src/main.ts에 에셋 로드·칩 흐름·rAF 루프 연결'
