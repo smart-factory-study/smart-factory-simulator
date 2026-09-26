@@ -150,3 +150,18 @@ def test_websocket_receives_http_conveyor_change(tmp_path, fake_publisher, fake_
             response = client.post("/api/conveyor", json={"command": "STOP"})
             assert response.status_code == 200
             assert ws.receive_json()["conveyor"] == "STOPPED"
+
+
+def test_image_get(tmp_path, fake_publisher, fake_clock):
+    """이미지 본문과 캐시 헤더, ID·누락 오류를 검사한다(06 3절)."""
+    with _client(tmp_path, fake_publisher, fake_clock) as client:
+        data = b"\xff\xd8\xffsome-image\xff\xd9"
+        path = tmp_path / "images" / "products" / "P-00000001.jpg"
+        path.write_bytes(data)
+        response = client.get("/api/products/P-00000001/image")
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/jpeg"
+        assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert response.content == data
+        _error(client.get("/api/products/P-1/image"), 400, "invalid_product_id")
+        _error(client.get("/api/products/P-00000099/image"), 404, "not_found")
