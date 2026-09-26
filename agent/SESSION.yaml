@@ -1,8 +1,24 @@
-task: null
-phase: null
-base_commit: null
-started_at: null
-steps: []
+task: RUN-1
+phase: plan
+base_commit: b3b0e457861d90d2f73486b744cdf749f8a393fc
+started_at: '2026-09-26T03:54:34Z'
+steps:
+- do: Dockerfile(spec 09 5절)와 .dockerignore 작성
+  check: A1, A4
+  done: false
+- do: compose.yaml, docker/mosquitto.conf(09 6절), .env.example(09 3절) 작성
+  check: A7, A2, A5 일부
+  done: false
+- do: scripts/conveyor.sh(A-11 JSON, command_id demo-<epoch ms>)와 scripts/mqtt_watch.sh(--sensor)
+    작성
+  check: A3, A5
+  done: false
+- do: docs/COMPONENT.md 실행·검증 환경 절을 실제 실행 방법으로 바꿈
+  check: A6
+  done: false
+- do: A1~A4를 직접 실행하고 걸린 시간 기록
+  check: A1~A4 통과, 시간은 PR 본문
+  done: false
 attempts: {}
 evidence: {}
-next_action: null
+next_action: 'step 1: Dockerfile과 .dockerignore 작성'
