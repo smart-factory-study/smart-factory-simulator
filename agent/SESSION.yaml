@@ -25,7 +25,7 @@ steps:
   note: debug 표시(ui/debug.ts)도 main.ts 연결과 함께 이 step에서 넣었다. 캡처 전에 벨트 끝에 닿은 칩은 flow onRemove로 대기열이 맡아 찍은 뒤 dispose한다
 - do: ?debug=bbox·?debug=stats 표시(08절, D-30), spec 07 보완
   check: A4
-  done: false
+  done: true
 attempts: {}
 evidence: {}
-next_action: step 1 defects/shapes.ts부터 실행
+next_action: agent.py verify 실행
