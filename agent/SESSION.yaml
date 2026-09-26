@@ -14,7 +14,10 @@ steps:
 - do: 'scripts/smoke.py: spec 10 3.6절 1~7번(fsim-smoke, 18000·11883, 실패 시 로그 100줄·종료
     코드 1, 항상 down -v)'
   check: server/.venv/bin/python scripts/smoke.py 종료 코드 0
-  done: false
+  done: true
+  note: '시작할 때도 fsim-smoke를 down -v로 비운다(이전 실행 볼륨이 남으면 Ground Truth 세 줄 검사가 틀린다).
+    센서 3초 창은 Line Status online: true 수신 뒤 시작, retained 확인은 새 구독자로. START 대기 상한 5초(spec에
+    시간 없음). SIGTERM·실패(포트 점유) 경로에서 로그 100줄, 종료 코드 1, down -v 확인.'
 - do: Makefile smoke 대상(venv 후 scripts/smoke.py)
   check: A1 (make smoke 3회 연속 통과, 시간 기록)
   done: false
@@ -23,4 +26,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 3: scripts/smoke.py 작성'
+next_action: 'step 4: Makefile smoke 대상'
