@@ -24,7 +24,9 @@ steps:
     /api/·/models/ 아래 없는 경로는 404, web_dist 없으면 모든 정적 경로 503'
 - do: make server-test 전체 통과 확인
   check: A4
-  done: false
+  done: true
+  note: '191 passed. 실제 uvicorn으로도 확인: /healthz, /, /models/conveyor.glb, POST /api/conveyor, 두 번째 WebSocket
+    연결에 superseded 뒤 4001'
 attempts: {}
 evidence: {}
-next_action: make server-test 후 step 5 done, verify
+next_action: agent.py verify
