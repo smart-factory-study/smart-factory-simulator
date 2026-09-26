@@ -330,3 +330,14 @@
 - 결정: (a). hooks(`on_connected`, `on_disconnected`, `on_control`)는 루프 스레드에서 불리고, adapter가 `call_soon_threadsafe`로 넘긴다. Line Status 발행(1초 주기, 변경 즉시 모음, 연결 직후)은 발행기와 무관한 앱 쪽 모듈이 맡아 가짜 publisher로 단위 테스트한다. `close()`가 시작되면 모든 발행이 무시되어 늦은 `online: true`가 retained offline을 덮지 않는다.
 - 이유: 가짜 publisher와 실제 adapter가 같은 경로를 탄다. 재시작 테스트의 포트 고정은 테스트 fixture 안의 차이이고 broker 이미지·설정은 D-09와 같다. (c)는 재연결이 아니라 새 연결을 확인하게 된다.
 - 영향: `05-mqtt.md` 1절, `02-server-core.md` 2절(Publisher 프로토콜), `server/tests/conftest.py`
+
+## 9. 교차 Component
+
+2026-09-27 책임자가 채팅으로 조율 agent에게 위임한 결정이다.
+
+### D-50 Vision pass-through의 결함 정보 입력 경로
+- 문맥: Shared Issue I-1(`ISSUE-a47146af-bbf3-4aa3-bfed-5cdcc64a16b5`, vision-inspection)은 Vision AI 판정을 빼고 Simulator의 불량 여부·결함 유형을 그대로 Vision Result로 발행하는 pass-through를 제안했고, 입력 경로는 I-2로 미뤘다. 그런데 A-06은 Product Created에 결함 정보를 넣지 않고, A-08은 `ground_truth/products.jsonl`을 평가·검증 용도로 제한한다("AI 추론 입력으로 읽지 않는다"). 두 약속은 Shared 계약에도 들어갔다(Shared PR #4, main `8b1efb06325f711814152f4867d86e4413b4a404`, DOCUMENT_CHANGE `ISSUE-9f81b8ac-d26e-422b-aaed-02adad6ff320`).
+- 선택지: (a) Product Created에 결함 필드 추가 (b) Vision이 runtime에 `ground_truth/products.jsonl`을 `product_id`로 읽음 (c) 결함 정보를 싣는 새 MQTT Topic (d) Simulator가 Vision Result를 직접 발행
+- 결정: (b). Vision AI 판정이 범위 밖인 동안(I-1 채택)만 허용하는 A-08의 예외다. 조건은 A-18.
+- 이유: 이 Component의 코드 변경이 없다. 순서가 이미 보장된다: Product Created는 Ground Truth 줄을 쓴 뒤에만 발행하므로(A-06 발행 전제, D-37 실패 시 되돌림) Vision이 Product Created를 받을 때 그 줄이 있다. MQTT Payload에 Ground Truth가 없는 상태가 유지된다. 파일이 작다(시연 5분 약 60 KB). (a)는 Ground Truth가 모든 구독자(factory-operations 등)에 퍼지고 Shared 8절 원칙과 integration의 "MQTT Payload에 Ground Truth 없음" 검사를 깬다. (c)는 MQTT에 Ground Truth를 싣고 유지할 Interface가 늘어난다. (d)는 검사 책임이 Simulator로 옮겨 Component 경계를 깬다.
+- 영향: `AGREEMENTS.md` A-07·A-08·A-15·A-18. A-08의 용도 제한은 Shared 계약에 있으므로 예외도 Shared에 반영해야 한다(DOCUMENT_CHANGE 또는 vision-inspection의 I-2). 미반영이고 이 결정은 Shared에 게시하지 않았다(`HUMAN.md` H-2).

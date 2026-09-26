@@ -28,6 +28,7 @@
 | A-15 | Vision 학습·평가 이미지 (O12) | Shared, vision-inspection |
 | A-16 | runtime 이미지와 Ground Truth의 Vision 활용 | vision-inspection (선택) |
 | A-17 | integration 실행 조건 (O13) | integration |
+| A-18 | Vision pass-through의 결함 정보 경로 | Shared, vision-inspection, integration, factory-operations |
 
 ## A-01 Topic 이름, QoS, retain
 
@@ -167,7 +168,7 @@
 |---|---|---|---|
 | `products/P-XXXXXXXX.jpg` | factory-simulator | vision-inspection, factory-operations | 제품 이미지 |
 | `products/.P-XXXXXXXX.jpg.tmp` | factory-simulator | 없음 | 기록 중 임시 파일. 소비자는 점으로 시작하는 파일을 무시한다 |
-| `ground_truth/products.jsonl` | factory-simulator | 평가·검증 목적만(A-08) | runtime Ground Truth |
+| `ground_truth/products.jsonl` | factory-simulator | 평가·검증 목적만(A-08). 예외: Vision pass-through(A-18) | runtime Ground Truth |
 | `gradcam/` | vision-inspection | factory-operations | 변경 없음 |
 | `training/`, `evaluation/` | vision-inspection(필요하면) | vision-inspection | factory-simulator는 쓰지 않는다(A-15) |
 
@@ -203,7 +204,7 @@
 | `defect_params` | object\|null | 칩 로컬 좌표의 결함 형상(`04-products.md` 4절). 디버깅용 |
 | `render_seed` | int | 렌더링 변화용 seed |
 
-- 용도: Vision의 평가(mAP)·학습 데이터 구성, Operations의 평가, integration의 검증, 디버깅(Shared 3.4, 17절 "Evaluation Only"). **AI 추론 입력으로 읽지 않는다.** 이 파일은 MQTT로 전달하지 않는다.
+- 용도: Vision의 평가(mAP)·학습 데이터 구성, Operations의 평가, integration의 검증, 디버깅(Shared 3.4, 17절 "Evaluation Only"). **AI 추론 입력으로 읽지 않는다.** 예외: Vision AI 판정이 범위 밖인 동안 vision-inspection의 pass-through가 결함 정보를 읽는다(A-18). 이 파일은 MQTT로 전달하지 않는다.
 - 파일 하나에 계속 쌓인다(시연 5분에 150줄, 약 60 KB).
 
 **Shared 현재**: ARCHITECTURE 8절 "Ground Truth는 Evaluation Dataset에서 별도로 관리한다". 위치·형식 없음.
@@ -388,7 +389,7 @@
 
 **바꿀 것**: ARCHITECTURE 4.1에서 Vision Dataset Generation을 빼거나 "runtime 이미지의 약한 Randomization"으로 줄이고, 17절 책임표와 INTERFACES 표를 고친다.
 
-**맞출 Component**: vision-inspection(학습 데이터 출처 결정). 참고: Shared main에 vision-inspection이 게시한 Issue(I-1 범위 축소 제안, I-4 명확화 질문)가 있다. 이 Component는 아직 검토하지 않았다(`HUMAN.md` H-2).
+**맞출 Component**: vision-inspection(학습 데이터 출처 결정). 참고: Shared main에 vision-inspection이 게시한 Issue(I-1 범위 축소 제안, I-4 명확화 질문)가 있다. I-1 내용은 분석해 pass-through의 결함 정보 경로를 정했다(D-50, A-18). `90-shared.md` 절차의 공식 검토(`SHARED_ISSUE_STATUS.yaml` 기록)는 I-1·I-4 모두 아직 요청되지 않았다(`HUMAN.md` H-2).
 
 ## A-16 runtime 이미지와 Ground Truth의 Vision 활용
 
@@ -434,6 +435,23 @@ volumes:
 **바꿀 것**: CONVENTIONS의 공통 실행 방식을 Docker Compose로 채운다.
 
 **맞출 Component**: integration(compose 정의, Mosquitto 버전, 볼륨, 초기화 절차, 가짜 렌더러를 쓴 제품 흐름 검증).
+
+## A-18 Vision pass-through의 결함 정보 경로
+
+**결정**: Vision AI 판정이 현재 범위 밖인 동안(Shared I-1 채택), vision-inspection은 Product Created를 받으면 `ground_truth/products.jsonl`에서 같은 `product_id`의 줄을 읽어 결함 정보를 Vision Result에 옮길 수 있다(D-50). A-08 용도 제한의 유일한 예외다.
+
+- 옮길 수 있는 필드: `defect`, `defect_type`, `bbox`(Vision Result `bbox`와 같은 표기). 나머지 필드는 옮기지 않는다.
+- 판정 출처: Vision Result에 판정 출처가 Simulator의 Ground Truth임을 표시한다. 필드는 vision-inspection의 I-3이 정한다.
+- 읽기 규칙은 A-08 그대로다: `\n`으로 끝나지 않은 마지막 줄은 무시하고 `product_id`로 찾는다. 이 Component는 그 줄을 쓴 뒤에만 Product Created를 발행하므로(A-06 발행 전제, D-37) 수신 시점에 줄이 있다. 줄이 없으면(일어나지 않아야 한다) Vision의 오류 정책으로 처리하고 추측하지 않는다.
+- Image Storage는 Vision도 읽기 전용 마운트 그대로다(A-17).
+- MQTT 입력 Payload(Sensor Vibration, Product Created)에는 여전히 Ground Truth를 싣지 않는다. integration의 검사 대상은 그대로다.
+- Vision AI 판정이 돌아오면 이 예외는 끝나고 A-08의 평가 전용 제한이 다시 적용된다.
+
+**Shared 현재**: `main@8b1efb06325f711814152f4867d86e4413b4a404` INTERFACES Ground Truth "AI 추론 입력으로 읽지 않는다", Image Reference 표 `ground_truth/products.jsonl` 읽기 "평가·검증 목적만". ARCHITECTURE 3.4·8절, CONVENTIONS Ground Truth도 같은 제한. I-1은 입력 경로를 I-2로 미뤘고, 이 commit의 `issues/index.json`에 I-2는 없다.
+
+**바꿀 것**: INTERFACES Ground Truth 용도와 Image Reference 표, ARCHITECTURE 8절에 이 예외와 조건을 적는다. DOCUMENT_CHANGE 또는 vision-inspection의 I-2로 반영한다. 아직 게시하지 않았다(`HUMAN.md` H-2).
+
+**맞출 Component**: vision-inspection(읽기 구현, 판정 출처 표시(I-3), 줄이 없을 때의 오류 정책), integration(Vision의 `ground_truth/` 읽기 전용 접근. Ground Truth 검사 대상 불변), factory-operations(Vision Result의 결함 값이 AI 판정이 아니라 Simulator Ground Truth 전달값임을 판정 출처로 구분).
 
 ## 12절(초안 미결) 대응
 
