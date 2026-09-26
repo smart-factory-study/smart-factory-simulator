@@ -1,36 +1,8 @@
-task: SRV-3
-phase: execute
-base_commit: e1217cc3e43f7216a5c39d9a9f9dfb9ca7f53a36
-started_at: '2026-09-25T17:56:18Z'
-steps:
-- do: 설정 line·defects·chip 절을 config/default.yaml과 pydantic 모델, test_config 기대 dict에
-    추가
-  check: server/.venv/bin/python -m pytest -q server/tests/test_config.py
-  done: true
-- do: 'state.py: LineState, InFlight, 상태 전이(02 4절), 파생 필드, listener 변경 알림 + test_state.py'
-  check: A1
-  done: true
-- do: 'products/draw.py: p(s), 추첨 순서, 유형별 파라미터·반폭 + test_products_draw.py'
-  check: A4, A5
-  done: true
-  note: 칩 크기가 가장 큰 결함을 담는지 설정 교차 검증(chip.size_m) 추가
-- do: 'products/ids.py: product_id 형식, tmp 삭제, 기동 시 순번 탐색 + test_products_ids.py'
-  check: A6
-  done: true
-- do: 'products/scheduler.py: tick(라인 시계), 투입, 만료, tick 주기 작업 + test_line_clock.py'
-  check: A2, A3
-  done: true
-  note: 상태 변경이 같은 시각의 tick보다 먼저 처리되면 그 tick은 비활성이라 마지막 0.05초가 재개 순간의 tick으로 넘어간다.
-    테스트 기대값에 주석으로 적었다
-- do: 'app lifespan: tmp 삭제·순번 탐색, LineState 생성, tick 작업과 vibration 루프 시작·취소 + test_app
-    보강'
-  check: server/.venv/bin/python -m pytest -q server/tests/test_app.py
-  done: true
-  note: create_app에 periodic 키워드(기본 True)를 더해 테스트가 주기 작업 없이 scheduler.tick을 직접 부를
-    수 있게 했다. status 주기 작업은 SRV-4
-- do: make server-test 전체 통과 확인
-  check: A7
-  done: true
+task: null
+phase: null
+base_commit: null
+started_at: null
+steps: []
 attempts: {}
 evidence: {}
-next_action: agent.py verify
+next_action: null
