@@ -16,7 +16,7 @@ steps:
   note: PCFSoftShadowMap이 three 0.186에서 제거되어 PCFShadowMap을 쓰고 07 2절에 적었다
 - do: 'scene/chip.ts: RoundedBoxGeometry 몸체와 윗면 canvas 양품 텍스처(07 4절), 결함 텍스처 자리, dispose'
   check: npm run typecheck
-  done: false
+  done: true
 - do: 'scene/machines.ts: 롤러·rotor 회전, body 흔들림(07 6절), 센서 라벨 투영'
   check: npm run typecheck
   done: false
@@ -28,4 +28,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 4: web/src/scene/chip.ts 작성'
+next_action: 'step 5: web/src/scene/machines.ts 작성'
