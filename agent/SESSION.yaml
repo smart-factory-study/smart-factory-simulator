@@ -1,8 +1,26 @@
-task: null
-phase: null
-base_commit: null
-started_at: null
-steps: []
+task: RUN-2
+phase: plan
+base_commit: cabaeb5f0bd160ab8b448a6dea3593b8d0621be7
+started_at: '2026-09-26T04:03:23Z'
+steps:
+- do: scripts/fixtures/gray_640.jpg 생성(zlib·struct PNG → sips, 방법은 scripts/fixtures/make_gray_640.py
+    주석과 코드)
+  check: A2
+  done: false
+- do: 'scripts/fake_renderer.py: WebSocket visibility visible, product.spawn마다 업로드(불량
+    bbox=300,300,340,340), stdout {"product_ids": [...]}(D-40), 제한 시간 초과 시 1'
+  check: A3, A4
+  done: false
+- do: 'scripts/smoke.py: spec 10 3.6절 1~7번(fsim-smoke, 18000·11883, 실패 시 로그 100줄·종료
+    코드 1, 항상 down -v)'
+  check: server/.venv/bin/python scripts/smoke.py 종료 코드 0
+  done: false
+- do: Makefile smoke 대상(venv 후 scripts/smoke.py)
+  check: A1 (make smoke 3회 연속 통과, 시간 기록)
+  done: false
+- do: 'agent/config.yaml verify에 {name: smoke, run: "make smoke"} 추가'
+  check: A5, python3 agent/core/tools/validate.py --remote
+  done: false
 attempts: {}
 evidence: {}
-next_action: null
+next_action: 'step 1: scripts/fixtures/gray_640.jpg 생성'
