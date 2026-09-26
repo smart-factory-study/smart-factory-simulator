@@ -1,23 +1,26 @@
 task: ASSET-4
-phase: plan
+phase: execute
 base_commit: 63e79b9b0b4d602a6cf5ca03308c4c85790ba5ed
 started_at: '2026-09-25T20:43:58Z'
 steps:
-  - do: inspection_camera.py docstring(기둥, 암, 하우징, 렌즈, 링 조명, capture_origin = 렌즈 앞면 중심)과 모델, capture_origin 높이(칩 윗면 위 0.30 m)
-    check: A1
-    done: false
-  - do: check_glb.py inspection_camera 통과
-    check: A2
-    done: false
-  - do: --out 임시 폴더 재생성과 check_glb.py --same 비교
-    check: A3
-    done: false
-  - do: check_glb.py --assembly(conveyor mount_camera + capture_origin, inspect_point 수평 오차, 칩 윗면 위 높이 0.20~0.45 m)
-    check: A4
-    done: false
-  - do: spec 01 3절 capture_origin 높이 행을 D-44(칩 윗면 기준)로, README 4절 inspection_camera 행, ASSET_PLAN 2.1절 문장 갱신
-    check: grep으로 문장 확인
-    done: false
+- do: inspection_camera.py docstring(기둥, 암, 하우징, 렌즈, 링 조명, capture_origin = 렌즈 앞면
+    중심)과 모델, capture_origin 높이(칩 윗면 위 0.30 m)
+  check: A1
+  done: true
+- do: check_glb.py inspection_camera 통과
+  check: A2
+  done: false
+- do: --out 임시 폴더 재생성과 check_glb.py --same 비교
+  check: A3
+  done: false
+- do: check_glb.py --assembly(conveyor mount_camera + capture_origin, inspect_point
+    수평 오차, 칩 윗면 위 높이 0.20~0.45 m)
+  check: A4
+  done: false
+- do: spec 01 3절 capture_origin 높이 행을 D-44(칩 윗면 기준)로, README 4절 inspection_camera
+    행, ASSET_PLAN 2.1절 문장 갱신
+  check: grep으로 문장 확인
+  done: false
 attempts: {}
 evidence: {}
-next_action: step 1 inspection_camera.py 작성
+next_action: step 2 check_glb.py inspection_camera
