@@ -81,3 +81,73 @@ def test_fake_publisher_records_calls(fake_publisher):
     fake_publisher.publish_product({"c": 3})
     assert fake_publisher.calls == [("sensor", {"a": 1}), ("status", {"b": 2}), ("product", {"c": 3})]
     assert fake_publisher.of("status") == [{"b": 2}]
+
+
+def test_startup_scans_product_seq_and_removes_tmp(app_config, fake_publisher, fake_clock, tmp_image_root):
+    # 04 6절, 02 9절 3·4번: 기동 뒤 다음 발급은 최댓값 + 1, 임시 파일은 지워진다
+    products = tmp_image_root / "products"
+    products.mkdir(parents=True)
+    (products / "P-00000007.jpg").write_bytes(b"jpeg")
+    (products / ".P-00000009.jpg.tmp").write_bytes(b"partial")
+    (products / "readme.txt").write_text("x", encoding="utf-8")
+    app = create_app(app_config, fake_publisher, fake_clock, periodic=False)
+    with TestClient(app):
+        state = app.state.line_state
+        assert state.product_seq == 7
+        assert not (products / ".P-00000009.jpg.tmp").exists()
+        state.renderer_connect("r1")
+        state.set_visibility("r1", True)
+        spawned = app.state.scheduler.tick(0.0)
+        assert [item.product_id for item in spawned] == ["P-00000008"]
+
+
+def test_startup_creates_line_state_from_config(app_client):
+    state = app_client.app.state.line_state
+    assert state.conveyor == "RUNNING"
+    assert state.fault_level == 0
+    assert state.product_seq == 0
+    assert app_client.app.state.scheduler.state is state
+    assert app_client.app.state.vibration.state is state
+
+
+def test_periodic_tasks_run_and_are_cancelled(app_config, fake_publisher, fake_clock):
+    import time
+
+    app = create_app(app_config, fake_publisher, fake_clock)
+    with TestClient(app):
+        tasks = app.state.tasks
+        assert sorted(t.get_name() for t in tasks) == ["tick", "vibration"]
+        deadline = time.monotonic() + 5
+        while not fake_publisher.of("sensor") and time.monotonic() < deadline:
+            time.sleep(0.01)
+        # vibration 루프가 LineState를 읽는다: RUNNING이면 motor.rpm
+        assert fake_publisher.of("sensor")
+        assert fake_publisher.of("sensor")[0]["rpm"] == app_config.motor.rpm
+    assert all(t.done() for t in tasks)
+    assert all(t.cancelled() for t in tasks)
+    count = len(fake_publisher.calls)
+    time.sleep(0.05)
+    assert len(fake_publisher.calls) == count
+
+
+def test_periodic_false_starts_no_tasks(app_config, fake_publisher, fake_clock):
+    app = create_app(app_config, fake_publisher, fake_clock, periodic=False)
+    with TestClient(app):
+        assert app.state.tasks == []
+    assert fake_publisher.calls == []
+
+
+def test_vibration_follows_line_state(app_config, fake_publisher, fake_clock):
+    # STOP이면 motor_rpm 0으로 chunk가 만들어진다(상태 스냅숏은 LineState)
+    import time
+
+    app = create_app(app_config, fake_publisher, fake_clock)
+    with TestClient(app) as client:
+        state = client.app.state.line_state
+        client.portal.call(lambda: state.apply_command("STOP"))
+        mark = len(fake_publisher.of("sensor"))
+        deadline = time.monotonic() + 5
+        while len(fake_publisher.of("sensor")) < mark + 3 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        later = fake_publisher.of("sensor")[mark + 2 :]
+        assert later and all(p["rpm"] == 0.0 for p in later)

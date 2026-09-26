@@ -25,10 +25,12 @@ steps:
 - do: 'app lifespan: tmp 삭제·순번 탐색, LineState 생성, tick 작업과 vibration 루프 시작·취소 + test_app
     보강'
   check: server/.venv/bin/python -m pytest -q server/tests/test_app.py
-  done: false
+  done: true
+  note: create_app에 periodic 키워드(기본 True)를 더해 테스트가 주기 작업 없이 scheduler.tick을 직접 부를
+    수 있게 했다. status 주기 작업은 SRV-4
 - do: make server-test 전체 통과 확인
   check: A7
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 6: app lifespan에 LineState·Scheduler·VibrationLoop 연결'
+next_action: 'step 7: make server-test'
