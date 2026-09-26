@@ -131,6 +131,23 @@ def test_mqtt_url_port_defaults_to_1883():
     assert (config.mqtt.host, config.mqtt.port) == ("127.0.0.1", 1883)
 
 
+@pytest.mark.parametrize(
+    ("overlay", "key_path"),
+    [
+        ("render:\n  chip_color: blue\n", "render.chip_color"),
+        ("render:\n  chip_marking: [one]\n", "render.chip_marking"),
+        ("render:\n  randomization:\n    light_jitter: 1\n", "render.randomization.light_jitter"),
+        ("capture:\n  jpeg_quality: 0\n", "capture.jpeg_quality"),
+    ],
+)
+def test_render_capture_constraints(tmp_path, overlay, key_path):
+    path = write(tmp_path / "overlay.yaml", overlay)
+    with pytest.raises(ConfigError) as err:
+        load_config({"FSIM_CONFIG": str(path)})
+    message = str(err.value)
+    assert message.startswith(key_path + ":") or f"\n{key_path}:" in message, message
+
+
 def test_missing_overlay_file_is_config_error(tmp_path):
     with pytest.raises(ConfigError):
         load_config({"FSIM_CONFIG": str(tmp_path / "none.yaml")})
@@ -200,6 +217,22 @@ def test_config_sha256_is_sorted_json_of_merged_config(tmp_path):
             "margin_m": 0.004,
         },
         "chip": {"size_m": [0.11, 0.08, 0.012]},
+        "render": {
+            "chip_color": "#1E2124",
+            "chip_marking": ["SF-D8G", "DDR4-3200"],
+            "rotor_rps": 1.5,
+            "shake_base_m": 0.0005,
+            "shake_max_m": 0.006,
+            "capture_light_intensity": 1.5,
+            "randomization": {
+                "enabled": False,
+                "offset_along_m": 0.01,
+                "offset_across_m": 0.02,
+                "yaw_deg": 10,
+                "light_jitter": 0.15,
+            },
+        },
+        "capture": {"width": 640, "height": 640, "jpeg_quality": 0.92, "field_m": 0.16},
     }
     text = json.dumps(expected, sort_keys=True, separators=(",", ":"))
     assert config.config_sha256 == hashlib.sha256(text.encode()).hexdigest()

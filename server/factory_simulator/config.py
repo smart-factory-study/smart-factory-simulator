@@ -174,6 +174,32 @@ class ChipConfig(_Model):
     size_m: Annotated[list[Annotated[float, Field(gt=0)]], Field(min_length=3, max_length=3)]
 
 
+# 07-web.md 10절
+class RenderRandomizationConfig(_Model):
+    enabled: bool
+    offset_along_m: NonNegative
+    offset_across_m: NonNegative
+    yaw_deg: int | NonNegative = Field(ge=0)
+    light_jitter: float = Field(ge=0, lt=1)
+
+
+class RenderConfig(_Model):
+    chip_color: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+    chip_marking: Annotated[list[str], Field(min_length=2, max_length=2)]
+    rotor_rps: NonNegative
+    shake_base_m: NonNegative
+    shake_max_m: NonNegative
+    capture_light_intensity: NonNegative
+    randomization: RenderRandomizationConfig
+
+
+class CaptureConfig(_Model):
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    jpeg_quality: float = Field(gt=0, le=1)
+    field_m: float = Field(gt=0)
+
+
 class Config(_Model):
     seed: int = Field(ge=0, le=2**64 - 1)
     http: HttpConfig
@@ -187,6 +213,8 @@ class Config(_Model):
     line: LineConfig
     defects: DefectsConfig
     chip: ChipConfig
+    render: RenderConfig
+    capture: CaptureConfig
 
     _sha256: str = PrivateAttr(default="")
 
