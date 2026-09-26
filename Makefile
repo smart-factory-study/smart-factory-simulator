@@ -5,7 +5,7 @@ VENV_PY := $(VENV)/bin/python
 VENV_STAMP := $(VENV)/.installed
 WEB_STAMP := web/node_modules/.installed
 
-.PHONY: venv server-test server-docker-test web-install web-check web-build
+.PHONY: venv server-test server-docker-test web-install web-check web-build smoke
 
 venv: $(VENV_STAMP)
 
@@ -33,3 +33,7 @@ web-check: web-install
 
 web-build: web-install
 	cd web && npm run build
+
+# compose 전체 자동 확인(spec 10 3.6절). Docker가 필요하고 프로젝트 fsim-smoke, 포트 18000·11883을 쓴다.
+smoke: venv
+	$(VENV_PY) scripts/smoke.py

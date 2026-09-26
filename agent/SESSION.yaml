@@ -20,10 +20,12 @@ steps:
     시간 없음). SIGTERM·실패(포트 점유) 경로에서 로그 100줄, 종료 코드 1, down -v 확인.'
 - do: Makefile smoke 대상(venv 후 scripts/smoke.py)
   check: A1 (make smoke 3회 연속 통과, 시간 기록)
-  done: false
+  done: true
+  note: 'make smoke 3회 연속 통과: 20 s(부분 재빌드) / 13 s / 12 s. healthz 0.5~1.1 s, 센서 30개,
+    STOP 0.14~0.20 s.'
 - do: 'agent/config.yaml verify에 {name: smoke, run: "make smoke"} 추가'
   check: A5, python3 agent/core/tools/validate.py --remote
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 4: Makefile smoke 대상'
+next_action: 'step 5: agent/config.yaml verify에 smoke 추가'
