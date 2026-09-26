@@ -45,7 +45,7 @@
 | 8절 정지 상태 색 표시 | 하지 않는다 | D-31 |
 | README 8절 Git LFS | 쓰지 않는다 | D-31 |
 | 3.5절 재현성 대체 기준 | sha256 동일이 안 되면 정규화 비교를 승인 없이 쓴다 | D-32 |
-| `capture_origin` 높이 | 벨트 윗면보다 0.20~0.45 m 위. web은 실제 높이로 화각을 계산하므로 이 범위 안이면 어느 값이든 된다. ASSET-4의 `check_glb.py --assembly`에 이 범위 검사를 넣는다 | `07-web.md` 7절 |
+| `capture_origin` 높이 | 칩 윗면(벨트 윗면 + `CHIP_SIZE` 두께)보다 0.20~0.45 m 위. web의 `h`(`07-web.md` 7절)와 같은 식이다. web은 실제 높이로 화각을 계산하므로 이 범위 안이면 어느 값이든 된다. ASSET-4가 칩 윗면 위 0.30 m(`CAPTURE_ORIGIN_Z` = 1.112 m)로 두고, `check_glb.py --assembly`가 이 범위와 수평 위치(`inspect_point`와 1 mm 안)를 검사한다 | `07-web.md` 7절, D-44 |
 | 기존 manual acceptance | ASSET-2~4 A4(미리보기 판정)와 ASSET-5 A2(조립 리뷰)는 사람 task HUM-1의 M-01로 옮긴다. ASSET-2 A5(치수 승인)는 "`contract.py`의 치수가 ASSET_PLAN 2.1절 표의 값과 같다"는 command 검사로 바꾼다 | D-03 |
 
 ## 4. 변경 규칙

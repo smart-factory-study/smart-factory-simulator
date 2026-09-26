@@ -38,7 +38,7 @@
 
 벨트 속도는 모델에 들어가지 않는다. 다만 장비 위치를 정하는 근거이므로 server 설정의 기본값과 같이 적어 둔다.
 
-기준점 좌표: 컨베이어의 원점(바닥 중심)은 벨트 길이의 가운데다. 그래서 Blender 좌표로 `belt_start`는 x = −`BELT_LENGTH`/2, `belt_end`는 +`BELT_LENGTH`/2이고, `mount_polisher`·`inspect_point`·`mount_camera`의 x는 `belt_start`에서 각 거리만큼 더한 값이다. 이 값(`contract.ANCHORS`)이 3.4절 4번 검사의 기준이다. 롤러 반지름(`ROLLER_RADIUS`, 3.4절 6번)과 `capture_origin` 높이(`CAPTURE_ORIGIN_Z`, 칩 윗면 위 0.30 m 목표, D-44)는 모델 형상 값이라 ASSET-2·ASSET-4가 모델과 함께 정한다. ASSET-2에서 `ROLLER_RADIUS` = 0.04 m(롤러 0.034 m + 벨트 두께 0.006 m, 롤러 축 높이 0.76 m)로 정했다.
+기준점 좌표: 컨베이어의 원점(바닥 중심)은 벨트 길이의 가운데다. 그래서 Blender 좌표로 `belt_start`는 x = −`BELT_LENGTH`/2, `belt_end`는 +`BELT_LENGTH`/2이고, `mount_polisher`·`inspect_point`·`mount_camera`의 x는 `belt_start`에서 각 거리만큼 더한 값이다. 이 값(`contract.ANCHORS`)이 3.4절 4번 검사의 기준이다. 롤러 반지름(`ROLLER_RADIUS`, 3.4절 6번)과 `capture_origin` 높이(`CAPTURE_ORIGIN_Z`, 칩 윗면 위 0.30 m 목표, D-44)는 모델 형상 값이라 ASSET-2·ASSET-4가 모델과 함께 정한다. ASSET-2에서 `ROLLER_RADIUS` = 0.04 m(롤러 0.034 m + 벨트 두께 0.006 m, 롤러 축 높이 0.76 m)로, ASSET-4에서 `CAPTURE_ORIGIN_Z` = 1.112 m(칩 윗면 0.812 m + 0.30 m, 렌즈 앞면 높이)로 정했다. 배치했을 때의 높이·수평 위치는 `check_glb.py --assembly`가 검사한다(3.4절).
 
 이 값에서 칩은 투입 약 13.3초 뒤에 캡처된다. 그래서 시연 중에는 이미지 수가 투입 수보다 약 7개 적다. ARCHITECTURE 11절의 150건 확인은 투입을 멈춘 뒤 마지막 칩이 검사 지점을 지날 때까지 라인을 가동한 뒤에 한다. 검사 지점을 옮기면 이 지연도 함께 바뀐다.
 
@@ -131,7 +131,7 @@ blender/scripts/
 | `material(name)` | `contract.py` 팔레트에서 Principled BSDF 재질을 만든다. Workbench 미리보기에 같은 색이 보이도록 Viewport Display 색·Metallic·Roughness도 같은 값으로 둔다. 이미 있으면 재사용한다 |
 | `finalize(root)` | 모든 객체의 scale·rotation을 적용하고, 부모를 `root`로 묶는다. 회전 노드(`rotor`, `roller_*`)는 원점을 회전축에 둔 채 적용한다 |
 | `export_glb(name)` | `exports/<name>.glb`로 내보낸다. 옵션: GLB, `+Y Up`, 선택 객체만이 아니라 씬 전체, 카메라·조명 제외, 애니메이션 제외, extras 제외, Draco 끔 |
-| `render_preview(name)` | 고정된 3/4 시점 카메라와 조명을 **임시로** 추가해 `renders/<name>.png`를 렌더하고, 추가한 카메라·조명은 지운다. 내보내기 뒤에 호출하므로 `.glb`에 들어가지 않는다 |
+| `render_preview(name)` | 고정된 3/4 시점 카메라와 조명을 **임시로** 추가해 `renders/<name>.png`를 렌더하고, 추가한 카메라·조명은 지운다. 내보내기 뒤에 호출하므로 `.glb`에 들어가지 않는다. 기본은 바운딩 구가 들어오는 거리(`fit="sphere"`)이고, `direction`과 `fit="box"`(바운딩 박스 꼭짓점이 화면에 꽉 차는 거리와 조준점)를 줄 수 있다(3.3절) |
 
 그 밖에 `run(main)`(예외가 나면 종료 코드 1. `blender --background --python`은 스크립트 예외에도 0으로 끝나기 때문이다), 형상 도우미 `empty()`·`box()`·`cylinder()`·`join()`(부품 여러 개를 첫 부품의 원점을 유지한 한 노드로 합친다. ASSET-2), `--out` 처리(`out_dir()`, `glb_path()`, `png_path()`)를 둔다. 사용 예는 `_lib/selftest.py`다.
 
@@ -142,6 +142,8 @@ blender/scripts/
 `line_preview.py`는 모델을 새로 만들지 않고 `exports/*.glb`를 불러와 2.2절 규칙(컨베이어는 원점, 장비는 `mount_*` 위치)대로 배치한 뒤 `renders/line.png`를 렌더한다. web이 하게 될 배치를 Blender에서 먼저 흉내 내는 것이다. 칩 자리에는 2.1절 크기의 상자를 `belt_start`부터 0.30 m 간격으로 임시로 놓아 크기 비례를 본다. 이 상자는 내보내지 않는다.
 
 와이어프레임의 3D 영역은 화면 전체보다 좁다. 1280 × 800 이미지로 보면 칩이 실제보다 잘 보일 수 있으므로, 사람 리뷰는 원본과 함께 와이어프레임 3D 영역 폭(약 750 px)으로 줄인 이미지로도 한다. 와이어프레임의 장비 위치(약 40%, 76%)는 도식이며 실측이 아니다. 비율은 이 미리보기로 정한다.
+
+ASSET-5 결과: 칩 자리 상자는 `belt_start`부터 벨트 끝 전까지 10개다(첫 상자는 투입부 터널 안이라 가려진다). 라인은 길고 가늘어 모델 미리보기의 바운딩 구 맞춤으로는 화면의 일부만 차므로, 앞(−Y)·오른쪽(+X)·위 방향(`LINE_DIRECTION`)에서 보고 `render_preview(..., fit="box")`로 라인이 화면 가로에 꽉 차게 맞춘다. glTF importer가 만든 재질은 Workbench 표시색이 없으므로 Principled BSDF 값을 표시색으로 옮긴다. 렌더 설정은 모델 미리보기와 같고(메타데이터 없음) 두 번 실행한 PNG가 바이트 동일하다.
 
 ### 3.4 검사 스크립트
 
@@ -160,6 +162,8 @@ blender/scripts/
 9. **요약 출력**: 노드 계층, 노드별 위치, 삼각형 수, 바운딩 박스, 재질, 파일 크기, sha256을 JSON으로 출력한다. PR 본문과 3.5절 조사에 쓴다.
 
 검사할 노드·기준점·회전 노드·흔드는 노드는 `contract.py`의 `NODES`, `ANCHORS`, `ROTATING`, `SHAKING`이다. 시험용 모델 `selftest`(`_lib/selftest.py`)도 같은 항목을 거친다. stdout은 JSON 하나이고 로그는 stderr로 간다. 종료 코드는 0 통과, 1 실패, 2 사용법·파일 오류다.
+
+조립 검사 `python3 blender/scripts/check_glb.py --assembly`(ASSET-4)는 `exports/`의 conveyor와 inspection_camera를 2.2절처럼 배치하고(카메라 루트 = `mount_camera`), `capture_origin`의 수평(glTF x·z) 위치가 `inspect_point`와 1 mm 안(`capture_offset_xz_m`)이고 칩 윗면(`belt_start` 높이 + `CHIP_SIZE` 두께) 위 높이(`capture_height_above_chip_m`)가 `CAPTURE_HEIGHT_RANGE` 0.20~0.45 m 안인지 본다(D-44). 두 값을 JSON에 낸다.
 
 회전축 검사(6번)는 "축으로 돌렸을 때 흔들리지 않는다"를 데이터로 바꾼 것이다. 실제로 돌려 보는 확인은 web task에서 첫 로드 때 한다.
 

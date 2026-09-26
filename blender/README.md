@@ -2,7 +2,7 @@
 
 생산라인 3D 씬에 쓸 모델을 Blender로 만드는 폴더다. 이 문서는 준비, 모델링 규칙, 모델 하나를 만드는 절차를 적는다.
 
-> 아키텍처(`docs/ARCHITECTURE.md`) 2절의 3D 에셋 결정과 9절 디렉터리 구조를 따른다. `docs/COMPONENT.md` 구조 절에는 BOOT-1에서 반영한다.
+> 아키텍처(`docs/ARCHITECTURE.md`) 2절의 3D 에셋 결정과 9절 디렉터리 구조를 따른다. `docs/COMPONENT.md` 구조 절에 반영되어 있다(BOOT-1). 미결이던 사항의 결정은 `docs/spec/01-assets.md` 3절이다.
 
 ## 1. 범위
 
@@ -25,11 +25,14 @@ blender/
 ├─ docs/
 │  └─ ASSET_PLAN.md   # 모델 전체의 작업 계획과 공용 기준 (치수, 노드 이름, 검사)
 ├─ scripts/           # 모델 생성 스크립트 (bpy). 모델의 원본이다
-│  └─ <model>.py
+│  ├─ <model>.py
+│  ├─ line_preview.py # 전체 조립 미리보기 (모델을 만들지 않는다)
+│  └─ check_glb.py    # GLB 검사 (Blender 없이 python3)
 ├─ exports/           # 스크립트가 만든 glTF 바이너리. web이 불러온다
 │  └─ <model>.glb
 ├─ renders/           # 리뷰용 미리보기 이미지
-│  └─ <model>.png
+│  ├─ <model>.png
+│  └─ line.png        # 전체 조립 미리보기
 └─ sources/           # GUI에서 손으로 편집한 .blend (예외일 때만)
 ```
 
@@ -50,8 +53,11 @@ blender/
 |---|---|---|---|
 | conveyor | `scripts/conveyor.py` | 완료(ASSET-2) | 벨트, 롤러 11개(끝면 표시 막대), 프레임, 다리. 라인 좌표의 기준점(`belt_*`, `inspect_point`, `mount_*`) |
 | polisher | `scripts/polisher.py` | 완료(ASSET-3) | 연마·세정 장비. 바닥 고정부(받침, 다리, 방진 패드)는 `body` 밖, 흔드는 `body`(문형 프레임, 모터 하우징, 세정 노즐)와 그 자식인 회전 헤드 `rotor`(테두리 돌기·윗면 표시 막대), `sensor_motor01` |
-| inspection_camera | `scripts/inspection_camera.py` | 미착수 | 외형만. 캡처 카메라는 web 코드가 같은 위치에 둔다 |
+| inspection_camera | `scripts/inspection_camera.py` | 완료(ASSET-4) | 외형만: 벨트 양옆 기둥 두 개와 가로 암, 암 가운데에 매단 하우징·링 조명·렌즈. `capture_origin` = 렌즈 앞면 중심(칩 윗면 위 0.30 m). 캡처 카메라는 web 코드가 같은 위치에 둔다. 배치 검사는 `check_glb.py --assembly` |
 | feeder, outlet | `scripts/conveyor.py` | 완료(ASSET-2) | 투입·배출부. 컨베이어 스크립트 안의 `feeder`, `outlet` 메시다(ASSET_PLAN 4절 D2) |
+
+- 전체 조립 미리보기 `scripts/line_preview.py`(ASSET-5, ASSET_PLAN 3.3절): 모델이 아니다. `exports/`의 세 GLB를 컨베이어의 `mount_*`에 배치하고 칩 자리 상자를 0.30 m 간격으로 놓아 `renders/line.png`를 렌더한다. GLB는 내보내지 않는다. 외형 판정은 사람 task HUM-1의 M-01이다.
+- 검사: 세 모델의 `check_glb.py <model>`과 조립 검사 `check_glb.py --assembly`는 공통 verify `assets`(`agent/config.yaml`)로 모든 task 완료 전에 실행된다(`docs/spec/10-verification.md` 4절).
 
 ## 5. 모델링 규칙
 
@@ -113,8 +119,10 @@ web(Three.js)이 그대로 불러 쓸 수 있게 하는 규칙이다.
 
 ## 8. 미결 사항
 
-| 질문 | 초안의 가정 |
-|---|---|
-| web이 `.glb`를 불러오는 방식. `blender/exports/`를 직접 참조할지, `web/public/models/`로 복사할지 | web 구조를 만드는 task에서 정한다. 원본 위치는 `blender/exports/` 하나로 둔다 |
-| `.blend`·`.glb`가 커질 때 Git LFS를 쓸지 | 5절 크기 목표 안에서는 쓰지 않는다 |
-| `docs/COMPONENT.md` 구조 절 반영 | BOOT-1에서 `blender/`를 구조에 추가한다 |
+초안의 미결 사항은 `docs/spec/01-assets.md` 3절에서 정했다. 남은 미결은 없다.
+
+| 질문 | 결정 | 근거 |
+|---|---|---|
+| web이 `.glb`를 불러오는 방식 | server가 `/models/<model>.glb`로 제공한다. 원본은 `blender/exports/` 하나이고 `web/public/models/`로 복사하지 않는다 | spec 01 3절, D-23 |
+| `.blend`·`.glb`가 커질 때 Git LFS를 쓸지 | 쓰지 않는다. 5절 크기 목표 안에 있다 | spec 01 3절, D-31 |
+| `docs/COMPONENT.md` 구조 절 반영 | 반영되었다(BOOT-1) | |
