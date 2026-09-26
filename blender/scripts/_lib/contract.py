@@ -94,6 +94,15 @@ ANCHORS = {
     },
 }
 
+# 흔드는 노드 (검사 2번, ASSET_PLAN 4절 D3). web이 position에 진동 오프셋을 더하는 노드다.
+# 그 노드와 자손의 메시는 바닥(높이 0)에 닿지 않고, 바닥에 닿는 고정부(다리, 받침) 메시가 그 밖에 있어야 한다.
+SHAKING = {
+    "conveyor": [],
+    "polisher": ["body"],
+    "inspection_camera": [],
+    "selftest": [],
+}
+
 # 회전 노드 (검사 6번). axis는 glTF 로컬 축이다.
 #   roller_*: Blender Y → glTF -Z 축. 메시 로컬 바운딩 박스의 x·y 중심이 0.
 #   rotor:    Blender Z → glTF Y 축. 메시 로컬 바운딩 박스의 x·z 중심이 0.

@@ -150,7 +150,7 @@ blender/scripts/
 좌표는 glTF 기준(Y-up, Blender의 (x, y, z)가 (x, z, −y))으로 비교한다. 검사 항목:
 
 1. **크기**: 파일 크기가 2.5절 예산 이하다.
-2. **노드**: 2.3절에서 그 모델의 노드가 모두 있고, 메시 유무(Mesh/Empty)와 부모 관계(모두 루트 아래, `rotor`는 `body` 아래)가 맞다.
+2. **노드**: 2.3절에서 그 모델의 노드가 모두 있고, 메시 유무(Mesh/Empty)와 부모 관계(모두 루트 아래, `rotor`는 `body` 아래)가 맞다. 흔드는 노드(polisher의 `body`)와 그 자손의 메시는 바닥에 닿지 않고, 바닥에 닿는 고정부 메시가 그 밖에 있다(4절 D3).
 3. **transform 적용**: 모든 노드의 rotation이 단위 쿼터니언이고 scale이 1이다(README 5절 apply 규칙). 그래서 노드의 월드 위치는 조상 노드 translation의 합이다.
 4. **기준점 위치**: `belt_start`·`belt_end`·`inspect_point`·`mount_*`·`capture_origin`의 월드 위치가 `contract.py` 값과 1 mm 안에서 같다.
 5. **바닥과 원점**: 모든 메시의 월드 바운딩 박스(POSITION accessor의 min/max + 노드 위치) 합의 바닥이 0이고, 수평 중심이 원점에서 1 cm 안이다.
@@ -159,7 +159,7 @@ blender/scripts/
 8. **재질**: 재질 이름이 모두 2.4절 팔레트에 있고, `baseColorFactor`·`metallicFactor`·`roughnessFactor`가 팔레트 값과 같다(허용 오차 1e-3). `images`·`textures`가 없다.
 9. **요약 출력**: 노드 계층, 노드별 위치, 삼각형 수, 바운딩 박스, 재질, 파일 크기, sha256을 JSON으로 출력한다. PR 본문과 3.5절 조사에 쓴다.
 
-검사할 노드·기준점·회전 노드는 `contract.py`의 `NODES`, `ANCHORS`, `ROTATING`이다. 시험용 모델 `selftest`(`_lib/selftest.py`)도 같은 항목을 거친다. stdout은 JSON 하나이고 로그는 stderr로 간다. 종료 코드는 0 통과, 1 실패, 2 사용법·파일 오류다.
+검사할 노드·기준점·회전 노드·흔드는 노드는 `contract.py`의 `NODES`, `ANCHORS`, `ROTATING`, `SHAKING`이다. 시험용 모델 `selftest`(`_lib/selftest.py`)도 같은 항목을 거친다. stdout은 JSON 하나이고 로그는 stderr로 간다. 종료 코드는 0 통과, 1 실패, 2 사용법·파일 오류다.
 
 회전축 검사(6번)는 "축으로 돌렸을 때 흔들리지 않는다"를 데이터로 바꾼 것이다. 실제로 돌려 보는 확인은 web task에서 첫 로드 때 한다.
 
