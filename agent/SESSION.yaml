@@ -22,7 +22,8 @@ steps:
   note: Codex 구현. 14 passed
 - do: 기본 구성 한 번 실행해 시간·크기 측정(임시 폴더, commit하지 않음), make server-test
   check: A4
-  done: false
+  done: true
+  note: 기본 구성 4.54초, 158.46 MB(scratchpad 임시 폴더). make server-test 272 passed
 attempts: {}
 evidence: {}
-next_action: phase execute 후 step 1(설정 dataset_pdm)을 Codex에 위임
+next_action: agent.py verify
