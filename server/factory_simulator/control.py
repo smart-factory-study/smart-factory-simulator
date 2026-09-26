@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from factory_simulator.clock import Clock, iso_ms
+from factory_simulator.mqtt import payloads
 from factory_simulator.state import Command, LineState
 
 log = logging.getLogger(__name__)
@@ -107,3 +108,26 @@ def handle_local_command(state: LineState, clock: Clock, body: Any) -> ControlRe
         command,
         {"command_id": command_id, "source": "local", "received_at": received_at, "reason": reason},
     )
+
+
+def handle_mqtt_message(state: LineState, clock: Clock, raw: bytes, retain: bool) -> ControlResult:
+    """MQTT 제어 메시지를 검증하고 라인에 적용한다."""
+    received_at = iso_ms(clock.wall_ns())
+    parsed = payloads.parse_control(raw, retain)
+    if isinstance(parsed, payloads.Rejection):
+        return reject(
+            state,
+            command=parsed.command,
+            command_id=parsed.command_id,
+            source="mqtt",
+            received_at=received_at,
+            reason=parsed.reason,
+            error=parsed.error,
+            body=raw[:200],
+        )
+    return apply_validated(state, parsed.command, {
+        "command_id": parsed.command_id,
+        "source": "mqtt",
+        "received_at": received_at,
+        "reason": parsed.reason,
+    })

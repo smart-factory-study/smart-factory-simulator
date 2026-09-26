@@ -7,6 +7,7 @@ verify:
   - {name: agent-files, run: "python3 agent/core/tools/validate.py"}
   - {name: assets, run: "python3 blender/scripts/check_glb.py conveyor && python3 blender/scripts/check_glb.py polisher && python3 blender/scripts/check_glb.py inspection_camera && python3 blender/scripts/check_glb.py --assembly"}
   - {name: server-unit, run: "make server-test"}
+  - {name: server-docker, run: "make server-docker-test"}
   - {name: web, run: "make web-check"}
 
 budget:

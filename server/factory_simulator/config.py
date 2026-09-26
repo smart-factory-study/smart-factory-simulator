@@ -51,6 +51,34 @@ class HttpConfig(_Model):
 
 class MqttConfig(_Model):
     url: str
+    client_id: str = Field(min_length=1)
+    topic_prefix: str = Field(min_length=1)
+    keepalive_s: int = Field(gt=0)
+    reconnect_min_s: int = Field(gt=0)
+    reconnect_max_s: int = Field(gt=0)
+    max_queued: int = Field(gt=0)
+
+    @field_validator("client_id", "topic_prefix")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("비어 있을 수 없다")
+        return value
+
+    @field_validator("topic_prefix")
+    @classmethod
+    def _topic_prefix(cls, value: str) -> str:
+        if "#" in value or "+" in value or value.startswith("/") or value.endswith("/"):
+            raise ValueError("와일드카드나 앞뒤 '/'를 포함할 수 없다")
+        return value
+
+    @field_validator("reconnect_max_s")
+    @classmethod
+    def _reconnect_range(cls, value: int, info: Any) -> int:
+        minimum = info.data.get("reconnect_min_s")
+        if minimum is not None and value < minimum:
+            raise ValueError("reconnect_min_s 이상이어야 한다")
+        return value
 
     @field_validator("url")
     @classmethod

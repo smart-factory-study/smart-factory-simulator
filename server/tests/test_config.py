@@ -134,6 +134,27 @@ def test_mqtt_url_port_defaults_to_1883():
 @pytest.mark.parametrize(
     ("overlay", "key_path"),
     [
+        ("mqtt:\n  client_id: ''\n", "mqtt.client_id"),
+        ("mqtt:\n  topic_prefix: /factory\n", "mqtt.topic_prefix"),
+        ("mqtt:\n  topic_prefix: factory/+\n", "mqtt.topic_prefix"),
+        ("mqtt:\n  keepalive_s: 0\n", "mqtt.keepalive_s"),
+        ("mqtt:\n  reconnect_min_s: 0\n", "mqtt.reconnect_min_s"),
+        ("mqtt:\n  reconnect_max_s: 0\n", "mqtt.reconnect_max_s"),
+        ("mqtt:\n  reconnect_min_s: 11\n  reconnect_max_s: 10\n", "mqtt.reconnect_max_s"),
+        ("mqtt:\n  max_queued: -1\n", "mqtt.max_queued"),
+    ],
+)
+def test_mqtt_constraints(tmp_path, overlay, key_path):
+    path = write(tmp_path / "overlay.yaml", overlay)
+    with pytest.raises(ConfigError) as err:
+        load_config({"FSIM_CONFIG": str(path)})
+    message = str(err.value)
+    assert message.startswith(key_path + ":") or f"\n{key_path}:" in message, message
+
+
+@pytest.mark.parametrize(
+    ("overlay", "key_path"),
+    [
         ("render:\n  chip_color: blue\n", "render.chip_color"),
         ("render:\n  chip_marking: [one]\n", "render.chip_marking"),
         ("render:\n  randomization:\n    light_jitter: 1\n", "render.randomization.light_jitter"),
@@ -174,7 +195,15 @@ def test_config_sha256_is_sorted_json_of_merged_config(tmp_path):
     expected = {
         "seed": 20260925,
         "http": {"host": "0.0.0.0", "port": 8000},
-        "mqtt": {"url": "mqtt://localhost:1883"},
+        "mqtt": {
+            "url": "mqtt://localhost:1883",
+            "client_id": "factory-simulator",
+            "topic_prefix": "factory",
+            "keepalive_s": 30,
+            "reconnect_min_s": 1,
+            "reconnect_max_s": 10,
+            "max_queued": 1000,
+        },
         "paths": {"image_root": "data", "web_dist": "web/dist", "models_dir": "blender/exports"},
         "logging": {"level": "INFO"},
         "motor": {"sensor_id": "motor01", "rpm": 1800.0},

@@ -9,7 +9,7 @@ import pytest
 
 from factory_simulator.clock import iso_ms
 from factory_simulator.config import load_config
-from factory_simulator.control import handle_local_command
+from factory_simulator.control import handle_local_command, handle_mqtt_message
 from factory_simulator.state import LineState
 
 
@@ -67,3 +67,19 @@ def test_invalid_reason_keeps_valid_command(state, fake_clock):
     assert result.last_command["result"] == "REJECTED"
     assert result.last_command["command"] == "STOP"
     assert result.last_command["reason"] is None
+
+
+def test_mqtt_command_and_rejections(state, fake_clock):
+    raw = b'{"schema_version":1,"command":"STOP","command_id":"c1","timestamp":"2026-09-25T00:00:00Z"}'
+    applied = handle_mqtt_message(state, fake_clock, raw, False)
+    assert applied.ok and applied.last_command["result"] == "APPLIED"
+    assert applied.last_command["source"] == "mqtt"
+    assert applied.last_command["command_id"] == "c1"
+    assert applied.last_command["received_at"] == iso_ms(fake_clock.wall_ns())
+    repeated = handle_mqtt_message(state, fake_clock, raw, False)
+    assert repeated.last_command["result"] == "NO_CHANGE"
+    retained = handle_mqtt_message(state, fake_clock, raw, True)
+    assert retained.error == "retained_ignored"
+    assert retained.last_command["command"] is None and retained.last_command["command_id"] is None
+    invalid = handle_mqtt_message(state, fake_clock, b"{", False)
+    assert invalid.error == "invalid_json" and state.conveyor == "STOPPED"
