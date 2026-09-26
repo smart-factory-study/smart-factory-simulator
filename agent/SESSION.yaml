@@ -1,23 +1,25 @@
 task: SRV-7
-phase: plan
+phase: execute
 base_commit: 239c87e0cdff05661d21232bba3c273a6f39fbd5
 started_at: '2026-09-26T03:44:23Z'
 steps:
-  - do: 설정 dataset_pdm 절 추가(config/default.yaml, DatasetPdmConfig 모델과 교차 검증, test_config 기대 dict)
-    check: make server-test 중 server/tests/test_config.py 통과
-    done: false
-  - do: datasets/pdm.py 구간 생성(08 2절 1~5번), sha256, manifest(A-13 키 순서), 실패 시 manifest 미작성, generator.commit
-    check: A2 일부(test_dataset_pdm.py 생성·manifest 테스트)
-    done: false
-  - do: __main__.py dataset-pdm 하위 명령, 인자 검증과 종료 코드 0·1·2
-    check: A3
-    done: false
-  - do: server/tests/test_dataset_pdm.py(바이트 동일, manifest·shape·양자화, runtime 모델 일치, 비어 있지 않은 --out 종료 코드 2)
-    check: A1, A2
-    done: false
-  - do: 기본 구성 한 번 실행해 시간·크기 측정(임시 폴더, commit하지 않음), make server-test
-    check: A4
-    done: false
+- do: 설정 dataset_pdm 절 추가(config/default.yaml, DatasetPdmConfig 모델과 교차 검증, test_config 기대 dict)
+  check: make server-test 중 server/tests/test_config.py 통과
+  done: true
+  note: Codex CLI(gpt-6-sol) 구현, Claude 리뷰. seconds_per_level은 float(설정 JSON 120.0)
+- do: datasets/pdm.py 구간 생성(08 2절 1~5번), sha256, manifest(A-13 키 순서), 실패 시 manifest 미작성, generator.commit
+  check: A2 일부(test_dataset_pdm.py 생성·manifest 테스트)
+  done: false
+- do: __main__.py dataset-pdm 하위 명령, 인자 검증과 종료 코드 0·1·2
+  check: A3
+  done: false
+- do: server/tests/test_dataset_pdm.py(바이트 동일, manifest·shape·양자화, runtime 모델 일치, 비어 있지 않은 --out 종료 코드
+    2)
+  check: A1, A2
+  done: false
+- do: 기본 구성 한 번 실행해 시간·크기 측정(임시 폴더, commit하지 않음), make server-test
+  check: A4
+  done: false
 attempts: {}
 evidence: {}
 next_action: phase execute 후 step 1(설정 dataset_pdm)을 Codex에 위임

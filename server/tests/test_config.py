@@ -262,11 +262,32 @@ def test_config_sha256_is_sorted_json_of_merged_config(tmp_path):
             },
         },
         "capture": {"width": 640, "height": 640, "jpeg_quality": 0.92, "field_m": 0.16},
+        "dataset_pdm": {
+            "levels": list(range(11)),
+            "seconds_per_level": 120.0,
+            "start_timestamp": "2026-01-01T00:00:00.000Z",
+        },
     }
     text = json.dumps(expected, sort_keys=True, separators=(",", ":"))
     assert config.config_sha256 == hashlib.sha256(text.encode()).hexdigest()
     assert config_sha256(expected) == config.config_sha256
     assert len(config.config_sha256) == 64
+
+
+@pytest.mark.parametrize(
+    "overlay",
+    [
+        "dataset_pdm:\n  levels: [0, 0]\n",
+        "dataset_pdm:\n  levels: [11]\n",
+        "dataset_pdm:\n  seconds_per_level: 0.15\n",
+    ],
+)
+def test_dataset_pdm_constraints(tmp_path, overlay):
+    path = write(tmp_path / "overlay.yaml", overlay)
+    with pytest.raises(ConfigError) as err:
+        load_config({"FSIM_CONFIG": str(path)})
+    expected = "dataset_pdm.seconds_per_level" if "seconds_per_level" in overlay else "dataset_pdm.levels"
+    assert expected in str(err.value)
 
 
 def test_config_sha256_independent_of_key_order_and_value_source(tmp_path):

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 from collections.abc import Mapping
 from pathlib import Path
@@ -228,6 +229,28 @@ class CaptureConfig(_Model):
     field_m: float = Field(gt=0)
 
 
+class DatasetPdmConfig(_Model):
+    """PdM 학습 데이터 설정(08-dataset-pdm.md 1절, AGREEMENTS A-02)."""
+
+    levels: Annotated[list[Annotated[int, Field(ge=0, le=10)]], Field(min_length=1)]
+    seconds_per_level: float = Field(gt=0)
+    start_timestamp: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
+
+    @field_validator("levels")
+    @classmethod
+    def _unique_levels(cls, value: list[int]) -> list[int]:
+        if len(value) != len(set(value)):
+            raise ValueError("중복된 수준을 포함할 수 없다")
+        return value
+
+    @field_validator("seconds_per_level")
+    @classmethod
+    def _finite_seconds(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("유한한 값이어야 한다")
+        return value
+
+
 class Config(_Model):
     seed: int = Field(ge=0, le=2**64 - 1)
     http: HttpConfig
@@ -243,6 +266,7 @@ class Config(_Model):
     chip: ChipConfig
     render: RenderConfig
     capture: CaptureConfig
+    dataset_pdm: DatasetPdmConfig
 
     _sha256: str = PrivateAttr(default="")
 
@@ -276,6 +300,10 @@ def cross_check_errors(config: Config) -> list[str]:
             f"vibration.chunk_s: {vib.chunk_s} × vibration.sample_rate_hz({vib.sample_rate_hz}) = {samples}가"
             " 1 이상의 정수가 아니다"
         )
+    if abs(samples - round(samples)) <= 1e-9 and round(samples) >= 1:
+        dataset_chunks = config.dataset_pdm.seconds_per_level * vib.sample_rate_hz / round(samples)
+        if round(dataset_chunks) < 1 or abs(dataset_chunks - round(dataset_chunks)) > 1e-9:
+            errors.append("dataset_pdm.seconds_per_level: vibration.chunk_s의 양의 정수배여야 한다")
     if bearing.ball_diameter_mm >= bearing.pitch_diameter_mm:
         errors.append(
             f"bearing.ball_diameter_mm: {bearing.ball_diameter_mm}는 bearing.pitch_diameter_mm"
