@@ -197,3 +197,24 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--note); outl
 .thumb span { font-family: var(--mono); font-size: 11px; color: var(--muted); text-align: center; }
 
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* debug (07 8절, D-30): ?debug=bbox 썸네일 위 bbox, ?debug=stats FPS */
+.debug-bbox {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid #ff0000;
+  pointer-events: none;
+}
+.debug-stats {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 5;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink);
+}

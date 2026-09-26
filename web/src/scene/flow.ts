@@ -3,20 +3,32 @@
 import type { Object3D } from "three";
 import type { HelloMessage, ProductSpawnMessage } from "../bridge/protocol";
 import type { Layout } from "./assets";
+import { buildShapes, type Shapes } from "../defects/shapes";
+import { mulberry32 } from "../util/prng";
 import { Chip, type ChipLook } from "./chip";
 import { newChip, stepChip, type ChipKinematics } from "./kinematics";
+import { chipRandomization, type ChipRandomization } from "./randomization";
 
 export interface FlowChip {
   readonly spawn: ProductSpawnMessage;
   readonly chip: Chip;
+  /** Randomization(07 10절). 꺼져 있으면 0 */
+  readonly random: ChipRandomization;
+  /** 불량이면 결함 도형과 로컬 AABB (07 5절). 양품이면 null */
+  readonly shapes: Shapes | null;
   kin: ChipKinematics;
 }
 
 export interface FlowHooks {
-  /** 투입 때 한 번. 결함 텍스처를 준비한다 (WEB-3) */
+  /** 투입 때 한 번 (결함 텍스처는 spawn이 이미 만들었다) */
   onSpawn?(entry: FlowChip): void;
-  /** d ≥ inspectDist가 된 step에서 한 번 (WEB-3 캡처). 같은 step에서 제거되기 전에 부른다 */
+  /** d ≥ inspectDist가 된 step에서 한 번 (캡처 대기열에 넣는다). 같은 step에서 제거되기 전에 부른다 */
   onCapture?(entry: FlowChip): void;
+  /**
+   * d ≥ endDist가 된 step에서 한 번. true를 돌려주면 그 칩의 dispose를 hook이 맡는다
+   * (아직 캡처하지 않은 칩: 벨트에서는 빼고 숨긴 채 캡처 뒤에 dispose한다).
+   */
+  onRemove?(entry: FlowChip): boolean;
 }
 
 export function chipLook(hello: HelloMessage): ChipLook {
@@ -43,8 +55,13 @@ export class ChipFlow {
     const look = chipLook(hello);
     const chip = new Chip(look, msg.render_seed, this.anisotropy);
     chip.object.name = `chip_${msg.product_id}`;
-    // Randomization(07 10절)은 WEB-3. 지금은 오프셋 0, yaw 0
-    const entry: FlowChip = { spawn: msg, chip, kin: newChip(msg.spawn_line_time, look.size[2] / 2) };
+    // 용도마다 새 mulberry32(render_seed): 양품 그림(chip.ts), 결함 도형, Randomization
+    const shapes = msg.defect ? buildShapes(msg.defect, mulberry32(msg.render_seed)) : null;
+    if (shapes) chip.setDefectShapes(shapes.items);
+    const random = chipRandomization(hello.render.randomization, msg.render_seed);
+    chip.object.rotation.y = random.yaw;
+    const kin = newChip(msg.spawn_line_time, look.size[2] / 2, random.along, random.across);
+    const entry: FlowChip = { spawn: msg, chip, random, shapes, kin };
     this.hooks.onSpawn?.(entry);
     this.chips.set(msg.product_id, entry);
     this.parent.add(chip.object);
@@ -59,8 +76,9 @@ export class ChipFlow {
       if (step.showDefect) entry.chip.showDefect();
       if (step.captureNow) this.hooks.onCapture?.(entry);
       if (step.remove) {
-        entry.chip.dispose();
         this.chips.delete(id);
+        if (this.hooks.onRemove?.(entry)) entry.chip.object.visible = false;
+        else entry.chip.dispose();
       }
     }
   }

@@ -27,12 +27,14 @@ web/
 │  ├─ scene/chip.ts        # 칩 메시와 윗면 텍스처 (4절)
 │  ├─ scene/flow.ts        # 벨트 위 칩 목록: spawn → stepChip 판정 적용 → 제거 (3절)
 │  ├─ scene/machines.ts    # 롤러·헤드 회전, body 흔들림 (6절)
+│  ├─ scene/randomization.ts # 제품별 오프셋·yaw·조명 변화 (10절, 순수)
 │  ├─ defects/shapes.ts    # 결함 파라미터 → 그릴 도형과 로컬 AABB (순수)
 │  ├─ defects/paint.ts     # 도형을 canvas에 그림
 │  ├─ capture/camera.ts    # 캡처 카메라 생성(화각·방향) (순수에 가깝다)
 │  ├─ capture/bbox.ts      # 로컬 AABB → 이미지 bbox (순수)
-│  ├─ capture/capture.ts   # 캡처 renderer, JPEG, 업로드 대기열
-│  ├─ ui/                  # panel.ts, thumbs.ts, overlays.ts, styles.css
+│  ├─ capture/capture.ts   # 캡처 renderer, JPEG, 캡처 대기열
+│  ├─ capture/upload.ts    # 업로드 요청과 실패 수 (fetch 주입, 7절 6번)
+│  ├─ ui/                  # panel.ts, thumbs.ts, overlays.ts, debug.ts(8절 debug), styles.css
 │  └─ util/prng.ts         # mulberry32
 └─ tests/                  # *.test.ts
 ```
@@ -71,10 +73,12 @@ web/
 | 유형 | 도형 | 칠하기 |
 |---|---|---|
 | `scratch` | 중심·길이·각도의 선분을 12구간 폴리라인으로 나누고 각 꼭짓점을 수직 방향 ±`0.5 × width` 안에서 흔든다. 같은 경로를 `0.4 × width` 두께로 `(+0.3w, −0.3w)` 옮긴 그림자 선 | 본선 `#C9CFD2` alpha 0.9, 두께 `width`, 둥근 끝. 그림자 선 `#0E1012` alpha 0.6 |
-| `dent` | 중심·반지름 원. 테두리 호: 반지름 `1.05r~1.2r`, 조명 반대편(u 증가·v 감소 방향 중심) 120° | 원: 방사형 그라디언트 중심 `rgba(0,0,0,0.55·depth)` → 가장자리 투명. 호: `rgba(255,255,255,0.35·depth)` |
-| `contamination` | 64각형 얼룩: `ρ(φ) = r·(1 + Σ_{j=1..3} a_j·sin(m_j·φ + b_j))`, `m_1 = lobes`, `m_2 = lobes + 2`, `m_3 = 2·lobes + 1`, `a_j ∈ [0, 0.1]`, 결과를 `[0.7r, 1.3r]`로 자름. 주변 점 3~6개: 중심 거리 `1.1r~1.45r`, 반지름 `0.05r~0.15r` | 얼룩 `color` alpha `opacity`, 가장자리 1 px 블러. 점은 같은 색 alpha `0.8·opacity` |
+| `dent` | 중심·반지름 원. 테두리 호: 안쪽 반지름 `1.05r`, 바깥 반지름 `1.2r`인 띠, 조명 반대편(u 증가·v 감소 방향, −45° 중심) 120° | 원: 방사형 그라디언트 중심 `rgba(0,0,0,0.55·depth)` → 가장자리 투명. 호: `rgba(255,255,255,0.35·depth)` |
+| `contamination` | 64각형 얼룩: `ρ(φ) = r·(1 + Σ_{j=1..3} a_j·sin(m_j·φ + b_j))`, `m_1 = lobes`, `m_2 = lobes + 2`, `m_3 = 2·lobes + 1`, `a_j ∈ [0, 0.1]`, `b_j ∈ [0, 2π)`, 결과를 `[0.7r, 1.3r]`로 자름. 주변 점 3~6개: 중심 거리 `1.1r~1.45r`, 반지름 `0.05r~0.15r` | 얼룩 `color` alpha `opacity`, 가장자리 블러 0.1 mm(기본 canvas에서 약 1 px, `bounds`는 3배 여유). 점은 같은 색 alpha `0.8·opacity` |
 
 - 모든 도형은 `04-products.md` 4절의 반폭(`e_u`, `e_v`) 안에 있다. 테스트가 `bounds`로 확인한다.
+- 난수 순서: scratch는 꼭짓점 13개의 흔들림, dent는 난수를 쓰지 않음, contamination은 `a_1..a_3` → `b_1..b_3` → 점 개수 → 점마다 각도·거리·반지름.
+- `render_seed`의 mulberry32는 용도마다 새로 만든다: 양품 그림(4절), 결함 도형(이 절), Randomization(10절). 각각 `mulberry32(render_seed)`의 첫 값부터 쓴다(WEB-3).
 
 ## 6. 애니메이션
 
@@ -95,20 +99,22 @@ web/
 **캡처 카메라**(`capture/camera.ts`):
 - 위치 `captureOrigin`, 아래(−Y)를 본다. `up = (0, 0, −1)`이라 이미지 오른쪽이 +X(벨트 진행), 위쪽이 −Z다.
 - 수직 화각 `fov = 2·atan((field_m / 2) / h)`, `h = captureOrigin.y − (beltTopY + chip 두께)`, aspect `width/height`(1). near 0.01, far 2.
-- `h`가 0.20~0.45 m 밖이면 시작 오류로 표시한다(`01-assets.md` 3절).
+- `h`가 0.20~0.45 m 밖이면 시작 오류로 표시한다(`01-assets.md` 3절). overlay "3D 에셋 오류: 캡처 높이 …"를 띄우고 씬을 시작하지 않는다. 재연결의 `hello`마다 다시 검사한다.
 
 **캡처 renderer**: 두 번째 `WebGLRenderer({antialias: true, preserveDrawingBuffer: true})`, 크기 640 × 640(pixel ratio 1), 주 renderer와 같은 색 공간·톤 매핑·그림자 설정. canvas는 DOM에 붙이지 않는다(`DECISIONS.md` D-25).
 
-**캡처 한 번**(한 프레임에 최대 한 개, 나머지는 대기열에서 다음 프레임):
+**캡처 한 번**(한 프레임에 최대 한 개, 나머지는 대기열에서 다음 프레임. 주 화면 렌더 전에 한다):
 1. 칩을 검사 지점 위치(`beltStart.x + inspectDist`, Randomization 오프셋 유지)로 옮기고 결함 텍스처를 보장한다.
-2. 캡처 조명 `PointLight(#ffffff, render.capture_light_intensity × (1 + 조명 변화), 거리 1.0)`를 `captureOrigin`에 켠다.
+2. 캡처 조명 `PointLight(#ffffff, render.capture_light_intensity × (1 + 조명 변화), 거리 1.0)`를 `captureOrigin`에 켠다. 조명은 scene에 늘 두고 평소 세기를 0으로 둔다(켜고 끌 때 광원 수가 바뀌어 셰이더를 다시 만들지 않게).
 3. 캡처 renderer로 `render(scene, captureCamera)` → `canvas.toBlob(cb, "image/jpeg", capture.jpeg_quality)`.
 4. 조명을 끄고 칩을 원래 위치로 되돌린다.
 5. 불량이면 bbox를 계산한다(아래). 결과를 이 탭의 `bboxCache[product_id]`에 둔다(`?debug=bbox`용).
-6. `fetch("/api/products/{id}/image" + (bbox ? "?bbox=" + bbox.join(",") : ""), {method: "POST", headers: {"Content-Type": "image/jpeg"}, body: blob})`. 201이면 끝. 409는 `console.warn`, 그 밖(네트워크 오류 포함)은 `console.error`와 화면의 업로드 실패 수 +1. 재시도하지 않는다(`DECISIONS.md` D-38).
+6. `fetch("/api/products/{id}/image" + (bbox ? "?bbox=" + bbox.join(",") : ""), {method: "POST", headers: {"Content-Type": "image/jpeg"}, body: blob})`. 201이면 끝. 409는 `console.warn`, 그 밖(네트워크 오류, `toBlob` 실패 포함)은 `console.error`와 화면의 업로드 실패 수 +1. 재시도하지 않는다(`DECISIONS.md` D-38). 요청은 `capture/upload.ts`의 `Uploader`(fetch 주입)가 한다. `toBlob` 결과가 나오기 전에 새 `hello`를 받았으면 올리지 않는다.
 
-**bbox**(`capture/bbox.ts`, 순수 함수 `projectBounds(bounds, chipMatrixWorld, camera, width, height) -> [x1, y1, x2, y2]`):
-- `bounds`의 네 모서리를 윗면 높이(칩 로컬 y = T/2 + 0.0002)의 로컬 점으로 만들고 캡처 자세의 칩 `matrixWorld`로 월드로 옮긴다.
+- 캡처 전에 벨트 끝(`endDist`)에 닿은 칩(큰 dt로 검사 지점과 끝을 한 번에 지난 경우)은 `flow`가 벨트 목록에서 빼고 숨긴다. 캡처 대기열이 그 칩을 찍은 뒤 dispose한다.
+
+**bbox**(`capture/bbox.ts`, 순수 함수 `projectBounds(bounds, chipMatrixWorld, camera, width, height, topY) -> [x1, y1, x2, y2]`):
+- `bounds`의 네 모서리 `(u, v)`를 윗면 높이(칩 로컬 y = `topY` = T/2 + 0.0002)의 로컬 점 `(u, topY, −v)`로 만들고 캡처 자세의 칩 `matrixWorld`(Randomization yaw 포함)로 월드로 옮긴다.
 - `Vector3.project(camera)` → `x = (ndc.x + 1)/2 × width`, `y = (1 − ndc.y)/2 × height`.
 - `x1 = floor(min x)`, `y1 = floor(min y)`, `x2 = ceil(max x)`, `y2 = ceil(max y)`, 각각 `[0, width]`·`[0, height]`로 자른다. `x1 == x2`나 `y1 == y2`면 1 px 넓힌다.
 
@@ -136,7 +142,7 @@ web/
 | `conveyor == STOPPED` | 상단 띠 "정지됨 · Conveyor Control STOP" (칩은 보이게) |
 | WebGL 초기화 실패 | "WebGL을 쓸 수 없습니다" |
 
-- debug(`DECISIONS.md` D-30): `?debug=bbox`면 썸네일 위에 `bboxCache`의 사각형(빨강 1 px, 이미지 크기 비율로 축소)을 그린다. `?debug=stats`면 오른쪽 위에 FPS(1초 평균).
+- debug(`DECISIONS.md` D-30): `?debug=bbox`면 썸네일 위에 `bboxCache`의 사각형(빨강 1 px, 이미지 크기 비율로 축소)을 그린다. `?debug=stats`면 3D 영역 오른쪽 위에 FPS(1초 평균). 두 값은 `?debug=bbox,stats`나 `?debug=bbox&debug=stats`로 같이 켠다. `bboxCache`는 이 탭에서 찍은 최근 64개이고 새 `hello`에서 비운다(재기동 뒤 같은 `product_id`가 다시 쓰일 수 있다).
 
 ## 9. WebSocket client
 
@@ -171,5 +177,5 @@ server 설정에 두고 `hello`로 받는다. 벨트 속도·투입 주기는 `l
 
 ## 11. 테스트 가능 범위
 
-자동(vitest): `protocol.ts` 파서, `lineClock.ts`, `kinematics.ts`, `shapes.ts`(결정성, bounds가 반폭 안), `bbox.ts`, `camera.ts`(화각, +X가 이미지 오른쪽), `prng.ts`. 세부는 `10-verification.md` 3.5절.
+자동(vitest): `protocol.ts` 파서, `lineClock.ts`, `kinematics.ts`, `shapes.ts`(결정성, bounds가 반폭 안), `bbox.ts`, `camera.ts`(화각, +X가 이미지 오른쪽), `upload.ts`(요청 형식, 실패 수), `randomization.ts`, `prng.ts`. 세부는 `10-verification.md` 3.5절.
 수동: 그리기 결과, 애니메이션, 캡처 이미지, 탭 숨김 동작, 성능(`10-verification.md` 5절).
