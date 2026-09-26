@@ -1,11 +1,11 @@
 task: WEB-3
-phase: plan
+phase: execute
 base_commit: 285823cbee8d9409b3bd7d08fe5aa4e97a955567
 started_at: '2026-09-26T03:12:27Z'
 steps:
 - do: defects/shapes.ts(buildShapes, 07 5절 표, mulberry32)와 paint.ts, tests/shapes.test.ts
   check: A1
-  done: false
+  done: true
 - do: chip.ts·flow.ts에 결함 텍스처(투입 때 그림)와 Randomization(오프셋·yaw, 07 10절) 연결
   check: make web-check
   done: false
@@ -18,7 +18,8 @@ steps:
 - do: capture/upload.ts(fetch 주입, 재시도 없음, 실패 수)와 tests/upload.test.ts
   check: A5
   done: false
-- do: capture/capture.ts(두 번째 renderer, 한 프레임 하나, 조명, toBlob, bboxCache, 대기열 비움)와 main.ts 연결, 높이 오류 overlay
+- do: capture/capture.ts(두 번째 renderer, 한 프레임 하나, 조명, toBlob, bboxCache, 대기열 비움)와
+    main.ts 연결, 높이 오류 overlay
   check: make web-check
   done: false
 - do: ?debug=bbox·?debug=stats 표시(08절, D-30), spec 07 보완
