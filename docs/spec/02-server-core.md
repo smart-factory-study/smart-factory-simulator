@@ -25,6 +25,7 @@ server/
 │  ├─ seeds.py                    # splitmix64, 난수 스트림 생성
 │  ├─ publisher.py                # Publisher 프로토콜, NullPublisher(MQTT adapter 전까지 serve가 쓴다)
 │  ├─ state.py                    # LineState, 상태 전이, 변경 알림
+│  ├─ control.py                  # 제어 명령 공통 처리(05 4절): 로컬 HTTP와 MQTT가 같이 쓴다
 │  ├─ vibration/
 │  │  ├─ model.py                 # 순수 함수·클래스: severity, 신호 생성, 온도 (I/O 없음)
 │  │  └─ loop.py                  # chunk 생성 주기 작업
@@ -50,7 +51,8 @@ server/
 
 ```text
 app, __main__ → api, mqtt/client, datasets, vibration/loop
-api, mqtt/client, vibration/loop, products/service → state, products/*, mqtt/payloads
+api, mqtt/client → control
+api, mqtt/client, vibration/loop, products/service, control → state, products/*, mqtt/payloads
 state, products/scheduler → products/draw, vibration/model, clock, config
 vibration/model, products/draw, mqtt/payloads → seeds (numpy, 표준 라이브러리만)
 ```
