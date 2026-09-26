@@ -18,7 +18,8 @@ steps:
 - do: server/tests/test_dataset_pdm.py(바이트 동일, manifest·shape·양자화, runtime 모델 일치, 비어 있지 않은 --out 종료 코드
     2)
   check: A1, A2
-  done: false
+  done: true
+  note: Codex 구현. 14 passed
 - do: 기본 구성 한 번 실행해 시간·크기 측정(임시 폴더, commit하지 않음), make server-test
   check: A4
   done: false
