@@ -50,7 +50,7 @@ blender/
 |---|---|---|---|
 | conveyor | `scripts/conveyor.py` | 완료(ASSET-2) | 벨트, 롤러 11개(끝면 표시 막대), 프레임, 다리. 라인 좌표의 기준점(`belt_*`, `inspect_point`, `mount_*`) |
 | polisher | `scripts/polisher.py` | 완료(ASSET-3) | 연마·세정 장비. 바닥 고정부(받침, 다리, 방진 패드)는 `body` 밖, 흔드는 `body`(문형 프레임, 모터 하우징, 세정 노즐)와 그 자식인 회전 헤드 `rotor`(테두리 돌기·윗면 표시 막대), `sensor_motor01` |
-| inspection_camera | `scripts/inspection_camera.py` | 미착수 | 외형만. 캡처 카메라는 web 코드가 같은 위치에 둔다 |
+| inspection_camera | `scripts/inspection_camera.py` | 완료(ASSET-4) | 외형만: 벨트 양옆 기둥 두 개와 가로 암, 암 가운데에 매단 하우징·링 조명·렌즈. `capture_origin` = 렌즈 앞면 중심(칩 윗면 위 0.30 m). 캡처 카메라는 web 코드가 같은 위치에 둔다. 배치 검사는 `check_glb.py --assembly` |
 | feeder, outlet | `scripts/conveyor.py` | 완료(ASSET-2) | 투입·배출부. 컨베이어 스크립트 안의 `feeder`, `outlet` 메시다(ASSET_PLAN 4절 D2) |
 
 ## 5. 모델링 규칙

@@ -20,7 +20,7 @@ steps:
 - do: spec 01 3절 capture_origin 높이 행을 D-44(칩 윗면 기준)로, README 4절 inspection_camera
     행, ASSET_PLAN 2.1절 문장 갱신
   check: grep으로 문장 확인
-  done: false
+  done: true
 attempts: {}
 evidence: {}
-next_action: step 5 spec 01 3절, README 4절, ASSET_PLAN 2.1절 갱신
+next_action: verify
