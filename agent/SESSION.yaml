@@ -13,7 +13,8 @@ steps:
   note: Codex 구현. GIT_COMMIT이 40자리 16진이 아니면 unknown(A-13 형식 유지). manifest는 임시 파일 뒤 os.replace
 - do: __main__.py dataset-pdm 하위 명령, 인자 검증과 종료 코드 0·1·2
   check: A3
-  done: false
+  done: true
+  note: Codex 구현
 - do: server/tests/test_dataset_pdm.py(바이트 동일, manifest·shape·양자화, runtime 모델 일치, 비어 있지 않은 --out 종료 코드
     2)
   check: A1, A2
