@@ -19,7 +19,8 @@ steps:
   note: Codex CLI 구현. 리뷰에서 Claude가 test_error_codes를 parametrize+중첩 조건에서 한 함수의 명시적 절로 재구성(모든 코드와 겹침 순서 검사 유지), reject를 NoReturn으로 표기
 - do: make server-test 전체 통과 확인
   check: A7
-  done: false
+  done: true
+  note: 209 passed, 약 7초
 attempts: {}
 evidence: {}
-next_action: 'step 4: make server-test 확인 후 commit, agent.py verify'
+next_action: agent.py verify
