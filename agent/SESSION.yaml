@@ -17,7 +17,7 @@ steps:
   done: true
 - do: capture/upload.ts(fetch 주입, 재시도 없음, 실패 수)와 tests/upload.test.ts
   check: A5
-  done: false
+  done: true
 - do: capture/capture.ts(두 번째 renderer, 한 프레임 하나, 조명, toBlob, bboxCache, 대기열 비움)와
     main.ts 연결, 높이 오류 overlay
   check: make web-check
