@@ -5,7 +5,7 @@ VENV_PY := $(VENV)/bin/python
 VENV_STAMP := $(VENV)/.installed
 WEB_STAMP := web/node_modules/.installed
 
-.PHONY: venv server-test web-install web-check web-build
+.PHONY: venv server-test server-docker-test web-install web-check web-build
 
 venv: $(VENV_STAMP)
 
@@ -18,6 +18,9 @@ $(VENV_STAMP): server/requirements.txt server/requirements-dev.txt
 
 server-test: venv
 	$(VENV_PY) -m pytest -q -m "not docker" server/tests
+
+server-docker-test: venv
+	$(VENV_PY) -m pytest -q -m docker server/tests
 
 web-install: $(WEB_STAMP)
 
