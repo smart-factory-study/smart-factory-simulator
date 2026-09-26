@@ -9,7 +9,7 @@ steps:
 - do: 'control.py: 제어 공통 처리기(05 4절 공통 부분, source local, command_id local-+12자리, last_command 기록) + test_control.py,
     02 2절 모듈 배치에 반영'
   check: server/.venv/bin/python -m pytest -q server/tests/test_control.py
-  done: false
+  done: true
 - do: 'api/ws.py: 메시지 모델, 렌더러 세션·교체(superseded 4001), hello·state·product.spawn 대기열, visibility·fault_level.set·error,
     종료 시 1001 + status 주기 작업(1초 state)과 즉시 state + test_ws.py'
   check: A1, A2
@@ -23,4 +23,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: step 2(control.py) 확인 후 commit
+next_action: step 3(api/ws.py, status 주기 작업)을 Codex에 위임
