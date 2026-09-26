@@ -190,10 +190,12 @@ def export_glb(name, out=None):
     return path
 
 
-def render_preview(name, out=None):
+def render_preview(name, out=None, direction=PREVIEW_DIRECTION, fit="sphere"):
     """고정된 3/4 시점 카메라와 조명을 임시로 두고 `<name>.png`를 렌더한다(`--out`이 없으면 renders/).
 
     내보내기 뒤에 호출한다. 추가한 카메라·조명은 렌더 뒤 지운다. 쓴 경로를 돌려준다.
+    fit="sphere"(모델 기본): 바운딩 구가 화면에 들어오는 거리. fit="box": 바운딩 박스 꼭짓점 8개가
+    화면에 꽉 차게 거리와 조준점을 정한다. 라인처럼 길고 가는 조립(line_preview.py, 3.3절)에 쓴다.
     """
     path = png_path(name, out)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -215,10 +217,16 @@ def render_preview(name, out=None):
     width, height = contract.PREVIEW_SIZE
     half_w = math.atan(cam_data.sensor_width / 2 / cam_data.lens)
     half_h = math.atan(math.tan(half_w) * height / width)
-    distance = radius / math.sin(min(half_w, half_h)) * PREVIEW_MARGIN
-    direction = Vector(PREVIEW_DIRECTION).normalized()
+    direction = Vector(direction).normalized()
+    rotation = (-direction).to_track_quat("-Z", "Y")
+    if fit == "box":
+        center, distance = _fit_box(lo, hi, rotation, math.tan(half_w), math.tan(half_h))
+    elif fit == "sphere":
+        distance = radius / math.sin(min(half_w, half_h)) * PREVIEW_MARGIN
+    else:
+        raise ValueError(f"fit는 sphere 또는 box: {fit}")
     cam.location = center + direction * distance
-    cam.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
+    cam.rotation_euler = rotation.to_euler()
     cam_data.clip_end = distance + radius * 4
 
     light_data = bpy.data.lights.new("_preview_light", type="SUN")
@@ -329,6 +337,32 @@ def _attach(obj, location, parent):
     obj.parent = parent
     obj.matrix_parent_inverse = Matrix.Identity(4)
     obj.location = Vector(location) - parent.matrix_world.to_translation()
+
+
+def _fit_box(lo, hi, rotation, tan_w, tan_h, iterations=8):
+    """바운딩 박스 꼭짓점이 화면(여백 PREVIEW_MARGIN)에 꽉 차는 조준점과 거리를 돌려준다.
+
+    카메라는 조준점에서 방향(rotation의 +Z 쪽) 거리 D에 있고 조준점을 본다. 조준점이 정해지면
+    최소 거리는 식으로 나온다. 투영 범위가 화면 가운데에 오도록 조준점을 옮기고 다시 계산한다.
+    """
+    right = rotation @ Vector((1.0, 0.0, 0.0))
+    up = rotation @ Vector((0.0, 1.0, 0.0))
+    forward = rotation @ Vector((0.0, 0.0, -1.0))
+    corners = [Vector((x, y, z)) for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
+
+    def min_distance(aim):
+        return max(max(abs((p - aim).dot(right)) * PREVIEW_MARGIN / tan_w,
+                       abs((p - aim).dot(up)) * PREVIEW_MARGIN / tan_h) - (p - aim).dot(forward)
+                   for p in corners)
+
+    aim = (lo + hi) / 2
+    for _ in range(iterations):
+        distance = min_distance(aim)
+        rel = [p - aim for p in corners]
+        xs = [v.dot(right) / (v.dot(forward) + distance) for v in rel]
+        ys = [v.dot(up) / (v.dot(forward) + distance) for v in rel]
+        aim = aim + right * ((min(xs) + max(xs)) / 2 * distance) + up * ((min(ys) + max(ys)) / 2 * distance)
+    return aim, min_distance(aim)
 
 
 def _world_bounds():

@@ -1,17 +1,23 @@
 task: ASSET-5
-phase: plan
+phase: execute
 base_commit: 3ed5a255d729bc0ee52c038dd42cd043734b4665
 started_at: '2026-09-26T02:52:08Z'
 steps:
-  - do: "blender/scripts/line_preview.py: exports의 conveyor·polisher·inspection_camera GLB를 불러와 mount_* 위치에 배치, belt_start부터 0.30 m 간격 칩 자리 상자, 라인 전체가 보이는 고정 카메라로 renders/line.png 렌더(내보내기 없음, 두 번 실행해 PNG 바이트 동일)"
-    check: "A1: blender --background --factory-startup --python blender/scripts/line_preview.py && test -f blender/renders/line.png; 두 번째 실행 뒤 git status가 깨끗; line.png 500 KB 이하"
-    done: false
-  - do: "blender/README.md 4절 표에 line_preview 행 추가(상태·D2 확인), 8절 미결을 spec 01 3절 결정으로 가리킴. ASSET_PLAN 3.3절에 ASSET-5 결과(카메라 구도) 기록"
-    check: "A2: ! grep -q '미착수' blender/README.md"
-    done: false
-  - do: "agent/config.yaml verify에 spec 10 4절 assets 명령을 그대로 추가(먼저 직접 실행해 통과와 시간 확인)"
-    check: "A3, A4, python3 agent/core/tools/validate.py --remote"
-    done: false
+- do: 'blender/scripts/line_preview.py: exports의 conveyor·polisher·inspection_camera GLB를 불러와 mount_*
+    위치에 배치, belt_start부터 0.30 m 간격 칩 자리 상자, 라인 전체가 보이는 고정 카메라로 renders/line.png 렌더(내보내기 없음, 두 번 실행해 PNG
+    바이트 동일)'
+  check: 'A1: blender --background --factory-startup --python blender/scripts/line_preview.py && test
+    -f blender/renders/line.png; 두 번째 실행 뒤 git status가 깨끗; line.png 500 KB 이하'
+  done: true
+  note: 라인은 길고 가늘어 모델용 바운딩 구 맞춤으로는 화면이 덜 찬다. build.render_preview에 direction·fit="box"(바운딩 박스 꼭짓점 맞춤)
+    인자를 추가했다. 기본값은 그대로라 세 모델을 다시 실행해도 GLB·PNG가 바이트 동일. line.png 452,109 B, 두 번 실행 sha1 동일, 1회 약 4 s
+- do: blender/README.md 4절 표에 line_preview 행 추가(상태·D2 확인), 8절 미결을 spec 01 3절 결정으로 가리킴. ASSET_PLAN 3.3절에
+    ASSET-5 결과(카메라 구도) 기록
+  check: 'A2: ! grep -q ''미착수'' blender/README.md'
+  done: false
+- do: agent/config.yaml verify에 spec 10 4절 assets 명령을 그대로 추가(먼저 직접 실행해 통과와 시간 확인)
+  check: A3, A4, python3 agent/core/tools/validate.py --remote
+  done: false
 attempts: {}
 evidence: {}
-next_action: 20-plan.md에 따라 SESSION.yaml steps를 작성한다
+next_action: 'step 2: blender/README.md 4·8절, ASSET_PLAN 3.3절 정리'
