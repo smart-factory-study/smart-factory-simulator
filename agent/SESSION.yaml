@@ -19,7 +19,9 @@ steps:
     8절을 spec 01 3절 결정 표(D-23, D-31)로 바꿨다. ASSET_PLAN 3.2절 render_preview 인자, 3.3절 ASSET-5 결과 기록
 - do: agent/config.yaml verify에 spec 10 4절 assets 명령을 그대로 추가(먼저 직접 실행해 통과와 시간 확인)
   check: A3, A4, python3 agent/core/tools/validate.py --remote
-  done: false
+  done: true
+  note: 'assets 명령을 먼저 직접 실행: 네 검사 모두 PASS, 전체 약 0.2 s. agent-files 다음(spec 10 4절 순서 1)에 넣었다. validate.py
+    --remote 통과'
 attempts: {}
 evidence: {}
-next_action: 'step 3: agent/config.yaml verify에 assets 추가, validate.py --remote'
+next_action: agent.py verify
