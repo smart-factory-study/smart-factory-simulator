@@ -27,7 +27,9 @@ steps:
     docs/만" 문장도 사실에 맞게 고쳤다
 - do: A1~A4를 직접 실행하고 걸린 시간 기록
   check: A1~A4 통과, 시간은 PR 본문
-  done: false
+  done: true
+  note: A1 10 s(캐시, --no-cache 12 s, 이미지 246 MB), A2 4 s(healthz 1 s 안), A3 4 s, A4
+    3 s. 베이스 이미지는 이미 받아 둔 상태
 attempts: {}
 evidence: {}
-next_action: 'step 5: A1~A4 실행 시간 기록'
+next_action: agent.py verify
