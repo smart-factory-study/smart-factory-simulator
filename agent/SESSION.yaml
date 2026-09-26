@@ -1,18 +1,24 @@
 task: SRV-6
-phase: plan
+phase: execute
 base_commit: dbdc75ba23bbe65d3da193104d49bde3a8a808df
 started_at: '2026-09-26T03:23:53Z'
 steps:
-- do: 설정 mqtt 나머지 키(client_id, topic_prefix, keepalive_s, reconnect_min_s, reconnect_max_s, max_queued)와 topics(), QoS·retain 상수(A-01)
+- do: 설정 mqtt 나머지 키(client_id, topic_prefix, keepalive_s, reconnect_min_s, reconnect_max_s,
+    max_queued)와 topics(), QoS·retain 상수(A-01)
   check: make server-test (test_config 기대 dict 포함)
-  done: false
-- do: payloads.status/offline/parse_control(05 4절 검증 순서)과 test_mqtt_payloads.py(A-03·A-06·A-12 예시, A-11 정상·오류 입력)
+  done: true
+- do: payloads.status/offline/parse_control(05 4절 검증 순서)과 test_mqtt_payloads.py(A-03·A-06·A-12
+    예시, A-11 정상·오류 입력)
   check: A1
-  done: false
-- do: mqtt/client.py paho adapter(생성·LWT·재연결·대기열, 콜백 → call_soon_threadsafe, 발행 규칙, 끊긴 동안 센서 버림 수 로그)
+  done: true
+  note: step 1·2 구현을 Codex 한 번에 위임(같은 파일 payloads.py). 리뷰에서 timestamp 정규식 re.ASCII,
+    JSON 오류 범위(ValueError, RecursionError) 보강
+- do: mqtt/client.py paho adapter(생성·LWT·재연결·대기열, 콜백 → call_soon_threadsafe, 발행 규칙,
+    끊긴 동안 센서 버림 수 로그)
   check: make server-test, python -c import factory_simulator.mqtt.client
   done: false
-- do: MQTT 제어 수신을 control.py 공통 처리기에 연결(source mqtt), Line Status 즉시 발행 모음(call_soon)·1초 발행, mqtt_connected 반영, serve가 MQTT adapter 사용
+- do: MQTT 제어 수신을 control.py 공통 처리기에 연결(source mqtt), Line Status 즉시 발행 모음(call_soon)·1초
+    발행, mqtt_connected 반영, serve가 MQTT adapter 사용
   check: make server-test
   done: false
 - do: lifespan 종료 순서(02 9절, 작업 취소 → WS 1001 → offline retain → disconnect)
@@ -21,9 +27,10 @@ steps:
 - do: conftest.py broker fixture(D-09 명령, 할당 포트 읽기)와 test_mqtt_broker.py
   check: A2, A3, A4, A5, A6, A7
   done: false
-- do: Makefile server-docker-test, agent/config.yaml verify server-docker 추가 후 validate.py --remote
+- do: Makefile server-docker-test, agent/config.yaml verify server-docker 추가 후 validate.py
+    --remote
   check: A8, A9
   done: false
 attempts: {}
 evidence: {}
-next_action: "phase execute 후 step 1-2를 Codex에 위임"
+next_action: step 3-7 코드를 Codex에 위임(codex-SRV-6-step3-prompt.md)
