@@ -1,15 +1,17 @@
 task: SRV-5
-phase: plan
+phase: execute
 base_commit: 49378f7b018af1345a36eaabaa1755c65010d91f
 started_at: '2026-09-26T03:09:37Z'
 steps:
 - do: products/storage.py(tmp 쓰기 → os.rename, 실패 시 tmp 삭제, already_exists 판정)와 products/ground_truth.py(append·flush, 실패 시 쓰기 전 크기로 truncate,
     기동 시 끝 정리), app lifespan 9절 5번 연결 + 단위 테스트
   check: server/.venv/bin/python -m pytest -q server/tests/test_products_storage.py
-  done: false
+  done: true
+  note: Codex CLI(gpt-6-sol) 구현, Claude 리뷰. 9 passed
 - do: mqtt/payloads.py에 product()(A-06 네 필드) 추가 + 단위 테스트
   check: server/.venv/bin/python -m pytest -q server/tests/test_products_storage.py -k payload
-  done: false
+  done: true
+  note: step 1과 같은 Codex 실행·같은 commit(파일이 작아 묶음)
 - do: products/service.py(04 7절 1~8 순서, 검증 순서 id → in_flight → Content-Type → 크기 → JPEG → bbox, D-37 롤백), api/http.py 업로드 POST(원본 바이트, query bbox)·이미지
     GET + test_upload.py, test_http.py::test_image_get
   check: A1, A2, A3, A4, A5, A6
@@ -19,4 +21,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: phase execute 후 step 1·2(storage, ground_truth, payloads.product)를 Codex에 위임
+next_action: step 3(service.py, 업로드 POST·이미지 GET, test_upload.py)을 Codex에 위임
