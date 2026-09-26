@@ -58,7 +58,7 @@ vibration/model, products/draw, mqtt/payloads → seeds (numpy, 표준 라이브
 ```
 
 - `vibration/model.py`, `products/draw.py`, `mqtt/payloads.py`는 I/O·시계·전역 상태가 없다. interactive와 dataset-pdm이 같은 코드를 쓴다.
-- 외부로 나가는 발행은 `Publisher` 프로토콜(`publisher.py`, 의존 없음) 하나로 추상화한다: `publish_sensor(payload: dict)`, `publish_product(payload: dict)`, `publish_status(payload: dict)`, `connected: bool`. 테스트는 받은 호출을 목록에 쌓는 가짜를 쓴다.
+- 외부로 나가는 발행은 `Publisher` 프로토콜(`publisher.py`, 의존 없음) 하나로 추상화한다: `publish_sensor(payload: dict)`, `publish_product(payload: dict)`, `publish_status(payload: dict)`, `connected: bool`, 수명 주기 `start(loop, hooks)`·`close()`(`DECISIONS.md` D-49). `hooks`의 `on_connected`, `on_disconnected`, `on_control(raw, retain)`은 루프 스레드에서 불린다. 테스트는 받은 호출을 목록에 쌓는 가짜를 쓴다.
 - 시계는 `Clock` 프로토콜로 주입한다: `wall_ns() -> int`(UTC epoch ns), `mono() -> float`(초), `async sleep(seconds)`. 테스트는 수동으로 진행하는 가짜 시계를 쓴다.
 
 ## 3. `LineState`

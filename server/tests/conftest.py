@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+import asyncio
+from dataclasses import dataclass
 from pathlib import Path
+import socket
+import subprocess
+import threading
+import time
 from typing import Any
 
 import anyio.lowlevel
@@ -12,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from factory_simulator.app import create_app
 from factory_simulator.config import Config, load_config
+from factory_simulator.publisher import PublisherHooks
 
 # 2026-09-25T00:00:00Z
 FAKE_WALL_START_NS = 1_790_294_400 * 1_000_000_000
@@ -56,6 +63,15 @@ class FakePublisher:
     def __init__(self, connected: bool = False) -> None:
         self.connected = connected
         self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.loop: asyncio.AbstractEventLoop | None = None
+        self.hooks: PublisherHooks | None = None
+        self.closed = False
+
+    def start(self, loop: asyncio.AbstractEventLoop, hooks: PublisherHooks) -> None:
+        self.loop, self.hooks = loop, hooks
+
+    def close(self) -> None:
+        self.closed = True
 
     def publish_sensor(self, payload: dict[str, Any]) -> None:
         self.calls.append(("sensor", payload))
@@ -98,3 +114,66 @@ def app_client(app_config: Config, fake_publisher: FakePublisher, fake_clock: Fa
     app = create_app(app_config, fake_publisher, fake_clock)
     with TestClient(app) as client:
         yield client
+
+
+@dataclass(frozen=True)
+class Broker:
+    container_id: str
+    host: str
+    port: int
+    url: str
+
+
+def _broker(fixed_port: bool) -> Iterator[Broker]:
+    # Docker restart는 임의 할당 호스트 포트를 바꾸므로 재시작 검사만 고정 포트를 쓴다.
+    binding = "127.0.0.1::1883"
+    if fixed_port:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            binding = f"127.0.0.1:{sock.getsockname()[1]}:1883"
+    command = ["docker", "run", "-d", "--rm", "-p", binding,
+               "eclipse-mosquitto:2.1.2-alpine", "mosquitto", "-c", "/mosquitto-no-auth.conf"]
+    container_id = subprocess.check_output(command, text=True, timeout=30).strip()
+    try:
+        port_text = subprocess.check_output(["docker", "port", container_id, "1883/tcp"], text=True, timeout=10)
+        port = int(port_text.strip().rsplit(":", 1)[1])
+        broker = Broker(container_id, "127.0.0.1", port, f"mqtt://127.0.0.1:{port}")
+        import paho.mqtt.client as mqtt
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            acknowledged = threading.Event()
+            probe = mqtt.Client(callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
+                                client_id=f"probe-{time.monotonic_ns()}")
+
+            def on_connect(client, userdata, flags, reason_code, properties):
+                if not reason_code.is_failure:
+                    acknowledged.set()
+
+            probe.on_connect = on_connect
+            try:
+                if probe.connect(broker.host, broker.port, keepalive=5) == mqtt.MQTT_ERR_SUCCESS:
+                    probe.loop_start()
+                    if acknowledged.wait(min(0.5, max(0, deadline - time.monotonic()))):
+                        break
+            except OSError:
+                pass
+            finally:
+                probe.disconnect()
+                probe.loop_stop()
+            time.sleep(0.1)
+        else:
+            raise TimeoutError("MQTT broker가 15초 안에 CONNECT를 받지 않았다")
+        yield broker
+    finally:
+        subprocess.run(["docker", "rm", "-f", container_id], check=True, timeout=15,
+                       stdout=subprocess.DEVNULL)
+
+
+@pytest.fixture
+def broker() -> Iterator[Broker]:
+    yield from _broker(False)
+
+
+@pytest.fixture
+def restart_broker() -> Iterator[Broker]:
+    yield from _broker(True)

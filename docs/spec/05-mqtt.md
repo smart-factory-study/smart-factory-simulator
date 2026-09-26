@@ -10,6 +10,7 @@
 - 설정 URL `mqtt.url`은 `mqtt://host:port`만 받는다(포트 생략 시 1883). 다른 scheme이면 설정 오류.
 - 기동: `will_set(status_topic, {"schema_version":1,"online":false}, qos=1, retain=True)` → `reconnect_delay_set(mqtt.reconnect_min_s, mqtt.reconnect_max_s)` → `max_queued_messages_set(mqtt.max_queued)` → `connect_async(host, port, keepalive=mqtt.keepalive_s)` → `loop_start()`.
 - paho 스레드의 콜백은 루프로 넘기기만 한다: `loop.call_soon_threadsafe(handler, …)`.
+- 앱과의 연결(`DECISIONS.md` D-49): lifespan이 9절 7번에서 `start(loop, hooks)`를 부르고, 아래 표의 루프 쪽 일은 `hooks`가 한다. Line Status 발행(3절)은 앱 쪽 모듈(`line_status.py`)이 `publish_status`로 한다. 종료 때 `close()`가 offline 발행·disconnect를 하고, 그 뒤의 발행은 무시한다.
 
 | 콜백 | 루프에서 하는 일 |
 |---|---|

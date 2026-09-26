@@ -16,14 +16,17 @@ steps:
 - do: mqtt/client.py paho adapter(생성·LWT·재연결·대기열, 콜백 → call_soon_threadsafe, 발행 규칙,
     끊긴 동안 센서 버림 수 로그)
   check: make server-test, python -c import factory_simulator.mqtt.client
-  done: false
+  done: true
+  note: step 3~7 코드를 Codex 한 번에 위임. 리뷰에서 TCP 연결 실패(on_connect_fail) WARNING 로그 추가
 - do: MQTT 제어 수신을 control.py 공통 처리기에 연결(source mqtt), Line Status 즉시 발행 모음(call_soon)·1초
     발행, mqtt_connected 반영, serve가 MQTT adapter 사용
   check: make server-test
-  done: false
+  done: true
+  note: Line Status 발행·hooks는 line_status.py(LineLink), Publisher 프로토콜에 start/close
+    추가(D-49). spec 02 2절·05 1절 보충
 - do: lifespan 종료 순서(02 9절, 작업 취소 → WS 1001 → offline retain → disconnect)
   check: make server-test
-  done: false
+  done: true
 - do: conftest.py broker fixture(D-09 명령, 할당 포트 읽기)와 test_mqtt_broker.py
   check: A2, A3, A4, A5, A6, A7
   done: false
@@ -33,4 +36,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: step 3-7 코드를 Codex에 위임(codex-SRV-6-step3-prompt.md)
+next_action: step 6 broker 테스트 commit, step 7 agent/config.yaml server-docker 추가

@@ -323,3 +323,10 @@
 - 결정: (1) SRV-6에 `test_status_published_every_second`(4초 동안 1초 ± 0.3초 간격 3개 이상)를 추가하고 `test_sensor_rate_and_size`에 `seq` 연속·`timestamp` 100 ms 간격을 넣는다. (2) WEB-3에 `web/tests/upload.test.ts`(fetch 주입 업로드 함수)를 추가한다. (3) spec 10 4절의 `server-docker`는 SRV-6, `smoke`는 RUN-2가 넣는다. spec 10 3.8절의 캡처 높이 기준은 D-44(칩 윗면). (4) ASSET-1이 `blender/.gitignore`에 `__pycache__/`를 넣고 A5로 확인한다. (5) 조율 agent는 PR을 merge commit으로 merge한다(squash·rebase 금지). (6) RUN-1에 기본 compose 포트(8000·1883) 검사 A7을 둔다.
 - 이유: 완료 정의의 문장과 acceptance가 같은 성질을 가리켜야 한다. 도구가 거부하는 조건은 계획 단계에서 없앤다.
 - 영향: `10-verification.md` 3.4·3.5·3.8·4절, `docs/plan/01-assets.md`·`05-mqtt.md`·`07-web.md`·`09-runtime.md`·`README.md` 6절
+
+### D-49 MQTT adapter 수명 주기와 broker 재시작 테스트 포트
+- 문맥: `create_app(config, publisher, clock)`은 lifespan 안에서 `LineState`를 만들므로 MQTT adapter는 앱 생성 뒤에 콜백을 받아야 한다. 또 D-09 명령(`-p 127.0.0.1::1883`)으로 띄운 컨테이너는 `docker restart` 뒤 호스트 포트가 바뀐다(2026-09-26 이 맥에서 확인). 그러면 앱이 같은 URL로 재연결할 수 없어 05 5절의 재연결을 확인하지 못한다.
+- 선택지: (a) `Publisher` 프로토콜에 `start(loop, hooks)`·`close()`를 두고 lifespan이 9절 7번에서 `start`, 종료 3번에서 `close`를 부른다. 재시작 테스트만 빈 포트를 골라 `-p 127.0.0.1:<port>:1883`으로 띄운다 (b) `create_app`이 MQTT adapter를 직접 만든다 (c) 재시작 테스트에서 새 포트로 앱 설정을 바꾼다
+- 결정: (a). hooks(`on_connected`, `on_disconnected`, `on_control`)는 루프 스레드에서 불리고, adapter가 `call_soon_threadsafe`로 넘긴다. Line Status 발행(1초 주기, 변경 즉시 모음, 연결 직후)은 발행기와 무관한 앱 쪽 모듈이 맡아 가짜 publisher로 단위 테스트한다. `close()`가 시작되면 모든 발행이 무시되어 늦은 `online: true`가 retained offline을 덮지 않는다.
+- 이유: 가짜 publisher와 실제 adapter가 같은 경로를 탄다. 재시작 테스트의 포트 고정은 테스트 fixture 안의 차이이고 broker 이미지·설정은 D-09와 같다. (c)는 재연결이 아니라 새 연결을 확인하게 된다.
+- 영향: `05-mqtt.md` 1절, `02-server-core.md` 2절(Publisher 프로토콜), `server/tests/conftest.py`

@@ -33,9 +33,9 @@ def serve() -> int:
 
     from factory_simulator.app import create_app
     from factory_simulator.clock import SystemClock
-    from factory_simulator.publisher import NullPublisher
+    from factory_simulator.mqtt.client import MqttClient
 
-    app = create_app(config, NullPublisher(), SystemClock())
+    app = create_app(config, MqttClient(config), SystemClock())
     server = uvicorn.Server(
         uvicorn.Config(
             app,

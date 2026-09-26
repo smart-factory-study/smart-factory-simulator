@@ -16,6 +16,7 @@ from factory_simulator.api.http import ApiError, router as http_router, static_r
 from factory_simulator.api.ws import RendererHub, router as ws_router
 from factory_simulator.clock import Clock
 from factory_simulator.config import Config
+from factory_simulator.line_status import LineLink
 from factory_simulator.products.ids import startup_product_seq
 from factory_simulator.products.ground_truth import GroundTruthWriter
 from factory_simulator.products.scheduler import Scheduler
@@ -74,7 +75,7 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
     `periodic=False`면 주기 작업을 띄우지 않는다(테스트가 `app.state.scheduler.tick`을 직접 부를 때).
     기동하면 `app.state.line_state`, `app.state.scheduler`, `app.state.vibration`,
     `app.state.ws_hub`, `app.state.status_beats`, `app.state.image_store`,
-    `app.state.ground_truth`, `app.state.products`가 생긴다.
+    `app.state.ground_truth`, `app.state.products`, `app.state.line_link`가 생긴다.
     """
 
     @asynccontextmanager
@@ -94,6 +95,8 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
         hub = RendererHub(config, state, scheduler, clock)
         status_beats = StatusTask(clock, config.line.status_period_s)
         status_beats.add(hub.heartbeat)
+        link = LineLink(config, state, publisher, clock, asyncio.get_running_loop())
+        status_beats.add(link.publish_now)
         app.state.line_state = state
         app.state.scheduler = scheduler
         app.state.vibration = vibration
@@ -102,6 +105,8 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
         app.state.image_store = image_store
         app.state.ground_truth = ground_truth
         app.state.products = products
+        app.state.line_link = link
+        publisher.start(asyncio.get_running_loop(), link.hooks)
         tasks: list[asyncio.Task[None]] = []
         status_task: asyncio.Task[None] | None = None
         if periodic:
@@ -131,6 +136,8 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
             await asyncio.gather(*tasks, *([status_task] if status_task is not None else []), return_exceptions=True)
             # 종료 2번: 렌더러 WebSocket을 코드 1001로 닫는다.
             await hub.close_all(1001)
+            link.close()
+            await asyncio.to_thread(publisher.close)
             ground_truth.close()
             log.info("종료")
 
