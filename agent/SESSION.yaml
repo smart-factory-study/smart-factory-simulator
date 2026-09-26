@@ -16,7 +16,10 @@ steps:
 - do: scripts/conveyor.sh(A-11 JSON, command_id demo-<epoch ms>)와 scripts/mqtt_watch.sh(--sensor)
     작성
   check: A3, A5
-  done: false
+  done: true
+  note: A3·A5 통과. 두 스크립트 모두 저장소 루트로 cd한 뒤 docker compose exec를 쓴다(어느 폴더에서 실행해도 같은
+    compose). reason은 JSON escape하고 200자 초과는 거부. mqtt_watch 기본·--sensor(10 msgs/s)를
+    직접 확인
 - do: docs/COMPONENT.md 실행·검증 환경 절을 실제 실행 방법으로 바꿈
   check: A6
   done: false
@@ -25,4 +28,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 3: scripts/conveyor.sh와 scripts/mqtt_watch.sh'
+next_action: 'step 4: docs/COMPONENT.md 실행·검증 환경 절'
