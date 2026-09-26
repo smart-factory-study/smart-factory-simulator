@@ -65,3 +65,24 @@ temperature:
   fault_rise_c: 18.0
   tau_s: 60.0
   noise_c: 0.05
+
+# 원본: 02-server-core.md 5절
+line:
+  initial_conveyor: RUNNING
+  initial_fault_level: 0
+  spawn_period_s: 2.0
+  belt_speed_mps: 0.15
+  inflight_timeout_s: 60.0
+  status_period_s: 1.0
+  tick_s: 0.05
+
+# 원본: 04-products.md 3절
+defects:
+  p_min: 0.02
+  p_max: 0.60
+  type_weights: {scratch: 1.0, dent: 1.0, contamination: 1.0}
+  margin_m: 0.004
+
+# 원본: 04-products.md 4절
+chip:
+  size_m: [0.11, 0.08, 0.012]

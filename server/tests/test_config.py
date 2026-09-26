@@ -184,6 +184,22 @@ def test_config_sha256_is_sorted_json_of_merged_config(tmp_path):
             "max_gap_s": 1.0,
         },
         "temperature": {"ambient_c": 25.0, "run_rise_c": 12.0, "fault_rise_c": 18.0, "tau_s": 60.0, "noise_c": 0.05},
+        "line": {
+            "initial_conveyor": "RUNNING",
+            "initial_fault_level": 0,
+            "spawn_period_s": 2.0,
+            "belt_speed_mps": 0.15,
+            "inflight_timeout_s": 60.0,
+            "status_period_s": 1.0,
+            "tick_s": 0.05,
+        },
+        "defects": {
+            "p_min": 0.02,
+            "p_max": 0.6,
+            "type_weights": {"scratch": 1.0, "dent": 1.0, "contamination": 1.0},
+            "margin_m": 0.004,
+        },
+        "chip": {"size_m": [0.11, 0.08, 0.012]},
     }
     text = json.dumps(expected, sort_keys=True, separators=(",", ":"))
     assert config.config_sha256 == hashlib.sha256(text.encode()).hexdigest()
@@ -284,3 +300,41 @@ def test_vibration_constraint_errors_are_all_reported(tmp_path):
         "vibration.chunk_s",
         "bearing.ball_diameter_mm",
     ]
+
+
+def test_line_products_defaults_load():
+    config = load_config({})
+    line = config.line
+    assert (line.initial_conveyor, line.initial_fault_level) == ("RUNNING", 0)
+    assert (line.spawn_period_s, line.belt_speed_mps, line.inflight_timeout_s) == (2.0, 0.15, 60.0)
+    assert (line.status_period_s, line.tick_s) == (1.0, 0.05)
+    assert (config.defects.p_min, config.defects.p_max, config.defects.margin_m) == (0.02, 0.60, 0.004)
+    weights = config.defects.type_weights
+    assert (weights.scratch, weights.dent, weights.contamination) == (1.0, 1.0, 1.0)
+    assert config.chip.size_m == [0.11, 0.08, 0.012]
+
+
+@pytest.mark.parametrize(
+    ("overlay", "key_path"),
+    [
+        ("line:\n  initial_conveyor: PAUSED\n", "line.initial_conveyor"),
+        ("line:\n  initial_fault_level: 11\n", "line.initial_fault_level"),
+        ("line:\n  initial_fault_level: 2.5\n", "line.initial_fault_level"),
+        ("line:\n  spawn_period_s: 0\n", "line.spawn_period_s"),
+        ("line:\n  tick_s: -0.05\n", "line.tick_s"),
+        ("line:\n  bogus: 1\n", "line.bogus"),
+        ("defects:\n  p_max: 1.5\n", "defects.p_max"),
+        ("defects:\n  p_min: 0.7\n", "defects.p_min"),
+        ("defects:\n  type_weights: {scratch: 0, dent: 0, contamination: 0}\n", "defects.type_weights"),
+        ("defects:\n  type_weights: {scratch: -1}\n", "defects.type_weights.scratch"),
+        ("defects:\n  type_weights: {crack: 1}\n", "defects.type_weights.crack"),
+        ("chip:\n  size_m: [0.11, 0.08]\n", "chip.size_m"),
+        ("chip:\n  size_m: [0.11, 0.0, 0.012]\n", "chip.size_m.1"),
+    ],
+)
+def test_line_products_constraints(tmp_path, overlay, key_path):
+    path = write(tmp_path / "overlay.yaml", overlay)
+    with pytest.raises(ConfigError) as err:
+        load_config({"FSIM_CONFIG": str(path)})
+    message = str(err.value)
+    assert message.startswith(key_path + ":") or f"\n{key_path}:" in message, message
