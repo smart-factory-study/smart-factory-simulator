@@ -8,6 +8,10 @@
         재현성 판정(ASSET_PLAN 3.5절, D-32, D-43). sha256이 같으면 통과(rule "sha256").
         다르면 정규화 비교(rule "normalized"): glTF JSON을 인덱스 대신 이름·내용으로 풀고 키를 정렬해
         노드 계층·transform·재질을 비교하고, 메시 데이터는 accessor별 sha256으로 비교한다.
+    python3 blender/scripts/check_glb.py --assembly
+        exports의 conveyor와 inspection_camera를 web처럼 배치한다(카메라 루트 = mount_camera).
+        capture_origin의 수평 위치가 inspect_point와 1 mm 안이고, 칩 윗면(벨트 윗면 + CHIP_SIZE 두께)
+        위 높이가 0.20~0.45 m인지 본다(D-44). JSON에 capture_offset_xz_m, capture_height_above_chip_m.
 
 stdout에는 JSON 하나만 쓴다. 사람이 읽는 로그는 stderr로 간다.
 종료 코드: 0 통과, 1 실패, 2 사용법·파일 오류.
@@ -607,6 +611,75 @@ def compare(path_a, path_b):
 
 
 # ---------------------------------------------------------------------------
+# 조립 검사 (--assembly, ASSET-4, D-44)
+# ---------------------------------------------------------------------------
+
+def named_world(glb, name, errors):
+    """이름으로 찾은 노드의 월드 위치(glTF). 없으면 errors에 적고 None."""
+    found = [i for i, n in enumerate(glb.nodes) if n.get("name") == name]
+    if len(found) != 1:
+        errors.append(f"{glb.path.name}: 노드 '{name}'가 {len(found)}개다(1개여야 한다)")
+        return None
+    return glb.world_translation(found[0])
+
+
+def check_assembly(conveyor_path, camera_path):
+    """web의 배치(07-web 7절)를 흉내 낸다: 컨베이어는 월드 원점, 카메라 루트는 mount_camera 위치.
+
+    capture_offset_xz_m: 배치한 capture_origin과 inspect_point의 수평(glTF x·z) 거리. 1 mm 이하여야 한다.
+    capture_height_above_chip_m: capture_origin.y − (beltTopY + CHIP_SIZE 두께). web의 h와 같은 식이다
+    (D-44). beltTopY는 web과 같이 belt_start.y다. contract.CAPTURE_HEIGHT_RANGE(0.20~0.45 m) 안이어야 한다.
+    """
+    conveyor, camera = Glb(conveyor_path), Glb(camera_path)
+    report = Report()
+    errors = [f"{g.path.name}: {e}" for g in (conveyor, camera) for e in check_transforms(g)]
+    report.add(1, "transforms", errors)
+
+    errors = []
+    mount = named_world(conveyor, "mount_camera", errors)
+    inspect = named_world(conveyor, "inspect_point", errors)
+    belt_start = named_world(conveyor, "belt_start", errors)
+    root = named_world(camera, "inspection_camera", errors)
+    capture = named_world(camera, "capture_origin", errors)
+    if root is not None and distance(root, (0.0, 0.0, 0.0)) > contract.ANCHOR_TOLERANCE:
+        errors.append(f"카메라 루트가 원점에 있지 않다: {rounded(root)}")
+    report.add(2, "nodes", errors)
+    result = {"assembly": True, "conveyor_glb": str(conveyor_path), "inspection_camera_glb": str(camera_path)}
+    if errors:
+        result.update({"ok": False, "checks": report.checks})
+        return result
+
+    world = tuple(m + p for m, p in zip(mount, capture))
+    offset = math.hypot(world[0] - inspect[0], world[2] - inspect[2])
+    chip_top = belt_start[1] + contract.CHIP_SIZE[2]
+    height = world[1] - chip_top
+    errors = []
+    if offset > contract.ANCHOR_TOLERANCE:
+        errors.append(f"capture_origin 수평 위치 {rounded([world[0], world[2]])}가 inspect_point "
+                      f"{rounded([inspect[0], inspect[2]])}에서 {offset * 1000:.2f} mm 떨어져 있다(1 mm 이하)")
+    report.add(3, "capture_offset_xz", errors)
+    low, high = contract.CAPTURE_HEIGHT_RANGE
+    errors = []
+    if not low <= height <= high:
+        errors.append(f"capture_origin이 칩 윗면 위 {height:.4f} m다({low}~{high} m, D-44)")
+    report.add(4, "capture_height_above_chip", errors)
+
+    result.update({
+        "ok": report.ok,
+        "checks": report.checks,
+        "mount_camera": rounded(mount),
+        "inspect_point": rounded(inspect),
+        "belt_top_y": rounded(belt_start[1]),
+        "chip_top_y": rounded(chip_top),
+        "capture_origin_world": rounded(world),
+        "capture_offset_xz_m": rounded(offset),
+        "capture_height_above_chip_m": rounded(height),
+        "capture_height_range_m": [low, high],
+    })
+    return result
+
+
+# ---------------------------------------------------------------------------
 # 명령줄
 # ---------------------------------------------------------------------------
 
@@ -615,9 +688,22 @@ def main(argv=None):
     parser.add_argument("model", nargs="?", choices=sorted(contract.NODES), help="검사할 모델 이름")
     parser.add_argument("--glb", type=Path, help="검사할 GLB 경로. 없으면 blender/exports/<model>.glb")
     parser.add_argument("--same", nargs=2, type=Path, metavar=("A", "B"), help="두 GLB가 같은지 판정한다")
+    parser.add_argument("--assembly", action="store_true",
+                        help="exports의 conveyor와 inspection_camera를 배치해 capture_origin 위치를 검사한다")
     args = parser.parse_args(argv)
 
     try:
+        if args.assembly:
+            if args.model or args.glb or args.same:
+                parser.error("--assembly는 다른 인자와 함께 쓰지 않는다")
+            result = check_assembly(EXPORTS_DIR / "conveyor.glb", EXPORTS_DIR / "inspection_camera.glb")
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            for c in result["checks"]:
+                log(f"{'PASS' if c['ok'] else 'FAIL'} {c['id']}. {c['name']}")
+                for e in c["errors"]:
+                    log(f"    {e}")
+            log(f"{'PASS' if result['ok'] else 'FAIL'}: assembly")
+            return 0 if result["ok"] else 1
         if args.same:
             if args.model or args.glb:
                 parser.error("--same은 model, --glb와 함께 쓰지 않는다")
