@@ -14,10 +14,12 @@ steps:
 - do: blender/README.md 4절 표에 line_preview 행 추가(상태·D2 확인), 8절 미결을 spec 01 3절 결정으로 가리킴. ASSET_PLAN 3.3절에
     ASSET-5 결과(카메라 구도) 기록
   check: 'A2: ! grep -q ''미착수'' blender/README.md'
-  done: false
+  done: true
+  note: README 4절 표에는 이미 미착수가 없었다(ASSET-4). 4절에 line_preview와 verify assets 설명, 2절 폴더 구조에 line_preview.py·check_glb.py·line.png,
+    8절을 spec 01 3절 결정 표(D-23, D-31)로 바꿨다. ASSET_PLAN 3.2절 render_preview 인자, 3.3절 ASSET-5 결과 기록
 - do: agent/config.yaml verify에 spec 10 4절 assets 명령을 그대로 추가(먼저 직접 실행해 통과와 시간 확인)
   check: A3, A4, python3 agent/core/tools/validate.py --remote
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 2: blender/README.md 4·8절, ASSET_PLAN 3.3절 정리'
+next_action: 'step 3: agent/config.yaml verify에 assets 추가, validate.py --remote'
