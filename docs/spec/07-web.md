@@ -38,7 +38,7 @@ web/
 
 ## 2. 씬 구성
 
-- `WebGLRenderer({antialias: true})`, `outputColorSpace = SRGBColorSpace`, `toneMapping = ACESFilmicToneMapping`, `toneMappingExposure = 1.0`, `shadowMap.enabled = true`(PCFSoft), pixel ratio `min(devicePixelRatio, 2)`.
+- `WebGLRenderer({antialias: true})`, `outputColorSpace = SRGBColorSpace`, `toneMapping = ACESFilmicToneMapping`, `toneMappingExposure = 1.0`, `shadowMap.enabled = true`(`PCFShadowMap`. three 0.186에서 `PCFSoftShadowMap`이 없어져 경고 뒤 `PCFShadowMap`으로 바뀌므로 처음부터 이것을 쓴다, WEB-2), pixel ratio `min(devicePixelRatio, 2)`.
 - 배경색 `#e9edee`. 바닥: 8 × 4 m 평면, `#d9dddf`, roughness 0.9, 그림자 받음.
 - 조명: `HemisphereLight(#ffffff, #5a6064, 0.8)`, `DirectionalLight(#ffffff, 2.2)` 위치 (2.0, 4.0, 3.0), 그림자 2048², 그림자 카메라가 라인(−2~2 m × −1~1 m)을 덮음.
 - 시점 카메라: `PerspectiveCamera(35°)`, 위치 (1.2, 2.3, 3.4), 목표 (0.2, 0.8, 0). `OrbitControls`(damping, 극각 20°~80°, 거리 1.5~6 m, 목표 높이 고정). 더블클릭하면 처음 시점으로.
