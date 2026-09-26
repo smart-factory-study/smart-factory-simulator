@@ -10,7 +10,7 @@ steps:
 - do: 'scripts/fake_renderer.py: WebSocket visibility visible, product.spawn마다 업로드(불량
     bbox=300,300,340,340), stdout {"product_ids": [...]}(D-40), 제한 시간 초과 시 1'
   check: A3, A4
-  done: false
+  done: true
 - do: 'scripts/smoke.py: spec 10 3.6절 1~7번(fsim-smoke, 18000·11883, 실패 시 로그 100줄·종료
     코드 1, 항상 down -v)'
   check: server/.venv/bin/python scripts/smoke.py 종료 코드 0
@@ -23,4 +23,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: 'step 2: scripts/fake_renderer.py 작성'
+next_action: 'step 3: scripts/smoke.py 작성'
