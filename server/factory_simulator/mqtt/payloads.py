@@ -1,6 +1,6 @@
 """상태·chunk → Payload dict (docs/spec/05-mqtt.md 3·6절, AGREEMENTS A-02·A-03).
 
-순수 함수다(I/O·시계·전역 상태 없음). 이 파일의 나머지 함수(product, status, offline, parse_control)는 SRV-5·SRV-6이 추가한다.
+순수 함수다(I/O·시계·전역 상태 없음). SRV-5는 product를, SRV-6은 status·offline·parse_control을 추가한다.
 """
 
 from __future__ import annotations
@@ -10,6 +10,16 @@ from typing import Any
 import numpy as np
 
 SCHEMA_VERSION = 1
+
+
+def product(product_id: str, ts: str, image_path: str) -> dict[str, Any]:
+    """Product Created Payload (AGREEMENTS A-06)."""
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "product_id": product_id,
+        "timestamp": ts,
+        "image_path": image_path,
+    }
 
 
 def sensor(

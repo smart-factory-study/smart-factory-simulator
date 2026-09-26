@@ -8,10 +8,12 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from factory_simulator.api.ws import state_message
 from factory_simulator.control import handle_local_command
+from factory_simulator.products.ids import is_product_id
+from factory_simulator.products.service import MAX_IMAGE_BYTES, UploadError
 
 router = APIRouter()
 static_router = APIRouter()
@@ -76,6 +78,33 @@ async def post_conveyor(request: Request) -> dict[str, Any]:
     if not result.ok:
         raise ApiError(422, result.error or "invalid_command", result.message)
     return {"last_command": result.last_command, "state": state_body(request)}
+
+
+@router.post("/api/products/{product_id}/image")
+async def post_product_image(product_id: str, request: Request, bbox: str | None = None) -> JSONResponse:
+    """본문을 2 MiB + 1 바이트까지만 읽고 업로드한다(04 7절)."""
+    body = bytearray()
+    async for chunk in request.stream():
+        remaining = MAX_IMAGE_BYTES + 1 - len(body)
+        body.extend(chunk[:remaining])
+        if len(body) > MAX_IMAGE_BYTES:
+            break
+    try:
+        result = request.app.state.products.upload(product_id, request.headers.get("content-type"), bytes(body), bbox)
+    except UploadError as exc:
+        raise ApiError(exc.status, exc.code, exc.message) from exc
+    return JSONResponse(result, status_code=201)
+
+
+@router.get("/api/products/{product_id}/image")
+async def get_product_image(product_id: str, request: Request) -> FileResponse:
+    """완성된 JPEG만 장기 캐시 헤더와 함께 제공한다(06 3절)."""
+    if not product_id.isascii() or not is_product_id(product_id):
+        raise ApiError(400, "invalid_product_id", "제품 ID 형식이 올바르지 않습니다")
+    path = request.app.state.image_store.final_path(product_id)
+    if not path.is_file():
+        raise ApiError(404, "not_found", "제품 이미지를 찾을 수 없습니다")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 @router.get("/models/{name}.glb")

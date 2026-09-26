@@ -17,7 +17,10 @@ from factory_simulator.api.ws import RendererHub, router as ws_router
 from factory_simulator.clock import Clock
 from factory_simulator.config import Config
 from factory_simulator.products.ids import startup_product_seq
+from factory_simulator.products.ground_truth import GroundTruthWriter
 from factory_simulator.products.scheduler import Scheduler
+from factory_simulator.products.service import ProductService
+from factory_simulator.products.storage import ImageStore
 from factory_simulator.publisher import Publisher
 from factory_simulator.state import LineState
 from factory_simulator.vibration.loop import VibrationLoop
@@ -70,7 +73,8 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
 
     `periodic=False`면 주기 작업을 띄우지 않는다(테스트가 `app.state.scheduler.tick`을 직접 부를 때).
     기동하면 `app.state.line_state`, `app.state.scheduler`, `app.state.vibration`,
-    `app.state.ws_hub`, `app.state.status_beats`가 생긴다.
+    `app.state.ws_hub`, `app.state.status_beats`, `app.state.image_store`,
+    `app.state.ground_truth`, `app.state.products`가 생긴다.
     """
 
     @asynccontextmanager
@@ -78,8 +82,13 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
         prepare_image_root(config)
         # 9절 3·4번: 이전 실행의 임시 파일을 지우고 product_seq를 탐색한다.
         product_seq = startup_product_seq(config.paths.image_root / "products")
+        # 9절 5번: JSONL 꼬리를 복구하고 기록기를 연다.
+        image_store = ImageStore(config.paths.image_root / "products")
+        ground_truth = GroundTruthWriter(config.paths.image_root / "ground_truth" / "products.jsonl")
+        ground_truth.open()
         # 9절 6번: LineState 생성. listener는 WebSocket·MQTT task가 등록한다.
         state = LineState(config, product_seq=product_seq)
+        products = ProductService(config, state, image_store, ground_truth, publisher, clock)
         scheduler = Scheduler(config, state, clock)
         vibration = VibrationLoop(config, state, publisher, clock)
         hub = RendererHub(config, state, scheduler, clock)
@@ -90,6 +99,9 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
         app.state.vibration = vibration
         app.state.ws_hub = hub
         app.state.status_beats = status_beats
+        app.state.image_store = image_store
+        app.state.ground_truth = ground_truth
+        app.state.products = products
         tasks: list[asyncio.Task[None]] = []
         status_task: asyncio.Task[None] | None = None
         if periodic:
@@ -119,6 +131,7 @@ def create_app(config: Config, publisher: Publisher, clock: Clock, *, periodic: 
             await asyncio.gather(*tasks, *([status_task] if status_task is not None else []), return_exceptions=True)
             # 종료 2번: 렌더러 WebSocket을 코드 1001로 닫는다.
             await hub.close_all(1001)
+            ground_truth.close()
             log.info("종료")
 
     app = FastAPI(title="factory-simulator", lifespan=lifespan)
