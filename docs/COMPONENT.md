@@ -31,7 +31,7 @@ Agent가 계획·구현·검증할 때 참조하는 이 Component의 도메인 �
 
 ## 구조
 
-task `scope` glob의 기준이다. 현재 저장소에는 `blender/`와 `docs/`만 있고, 나머지는 해당 task가 만든다(`docs/spec/00-overview.md` 6절, 세부 배치는 `docs/spec/02-server-core.md` 2절과 `docs/spec/07-web.md` 1절).
+task `scope` glob의 기준이다. 경로별 파일은 해당 task가 만들었다(`docs/spec/00-overview.md` 6절, 세부 배치는 `docs/spec/02-server-core.md` 2절과 `docs/spec/07-web.md` 1절).
 
 | 경로 | 역할 |
 |---|---|
@@ -56,9 +56,48 @@ task `scope` glob의 기준이다. 현재 저장소에는 `blender/`와 `docs/`�
 
 ## 실행·검증 환경
 
-- 실행: Docker Compose로 로컬에서 컨테이너 하나(server가 빌드된 web 정적 파일과 `.glb`도 서빙)를 띄우고 맥북의 일반 브라우저로 `http://localhost:8000`에 접속한다. Broker URL, `IMAGE_ROOT`, 포트는 환경 변수로 받는다(`docs/spec/09-runtime.md`). server·web·Docker 구성은 아직 없다.
+실행 방법의 원본은 `docs/spec/09-runtime.md`(설정 키·환경 변수 2·3절, 로컬 실행 4절, Dockerfile 5절, compose 6절, 스크립트 7절)다. 환경 변수 예시는 `.env.example`.
+
+### 시연 (Docker Compose)
+
+Docker Desktop이 켜져 있어야 한다. 저장소 루트에서:
+
+```sh
+GIT_COMMIT=$(git rev-parse HEAD) docker compose up -d --build   # Mosquitto + factory-simulator
+open http://localhost:8000                                       # 맥북의 일반 브라우저로 연다
+scripts/mqtt_watch.sh             # Line Status, Product Created, Conveyor Control 보기 (Ctrl-C로 끝)
+scripts/mqtt_watch.sh --sensor    # 센서 메시지 수 "sensor msgs/s: N" (약 10)
+scripts/conveyor.sh STOP demo     # Conveyor Control(A-11)을 MQTT로 발행. command_id는 demo-<epoch ms>
+scripts/conveyor.sh START
+docker compose exec factory-simulator ls /data/products | tail  # 저장된 제품 이미지
+docker compose down -v            # 끝내고 Image Storage 볼륨까지 비운다(product_id가 1부터 다시)
+```
+
+- 컨테이너 하나(`factory-simulator:local`, 저장소 루트 `Dockerfile`)가 server, 빌드된 web 정적 파일, `/models/`의 `.glb`를 함께 서빙한다(D-33). compose 프로젝트 이름은 `factory-simulator`, 호스트 포트는 `127.0.0.1:8000`(화면·HTTP)과 `127.0.0.1:1883`(Mosquitto)이다.
+- 포트와 프로젝트는 `FSIM_HTTP_PORT`, `FSIM_MQTT_PORT`, `COMPOSE_PROJECT_NAME`으로 바꾼다. 두 스크립트는 저장소 루트의 `compose.yaml`로 `docker compose exec -T mosquitto ...`를 실행하므로 같은 변수를 따른다.
+- `GIT_COMMIT`은 이미지 빌드 인자다. 주지 않으면 `unknown`이고 dataset manifest의 commit도 `unknown`이 된다(`docs/spec/08-dataset-pdm.md` 2절).
+- 이미지로 PdM 학습 데이터셋 만들기: `docker run --rm -v "$PWD/pdm-data:/out" factory-simulator:local dataset-pdm --out /out/v1`.
+- 이 compose는 이 Component 단독 개발·시연용이다. 시스템 구성은 integration이 소유한다(`docs/spec/AGREEMENTS.md` A-17).
+
+### 로컬 실행 (Docker 없이, 개발용)
+
+```sh
+make venv                                          # server/.venv (처음 한 번, 요구사항이 바뀌면 다시)
+make web-build                                     # web/dist
+docker compose up -d mosquitto                     # broker만 (127.0.0.1:1883)
+server/.venv/bin/python -m factory_simulator serve # http://localhost:8000
+# web을 고치면서 볼 때: (cd web && npm run dev) → http://localhost:5173 (API는 8000으로 프록시)
+```
+
+- broker 없이도 `serve`는 뜨고 WARNING을 남기며 재연결을 시도한다. `web/dist`가 없으면 화면은 503이다.
+- 설정은 `config/default.yaml`이 기본값이고 환경 변수(`HTTP_PORT`, `MQTT_URL`, `IMAGE_ROOT`, `LOG_LEVEL`, `FSIM_SEED` 등)가 우선한다.
+
+### 이미지 저장, 에셋, 렌더링
+
 - 이미지 저장 백엔드: 같은 server 프로세스의 `POST /api/products/{product_id}/image`가 브라우저 캡처 JPEG를 받아 Image Storage 볼륨에 위 규칙대로 저장한다.
 - 에셋: `blender --background --factory-startup --python blender/scripts/<model>.py`로 만들고, 검사는 Blender 없이 `python3 blender/scripts/check_glb.py <model>`로 한다(`blender/docs/ASSET_PLAN.md` 3절). 외형은 `blender/renders/`의 미리보기로 사람이 리뷰한다.
 - 렌더링과 캡처는 사람이 연 맥북 브라우저에서만 일어난다. server의 제품 흐름(업로드 → 저장 → 발행)은 가짜 렌더러(`scripts/fake_renderer.py`)로 자동 검증하고, 실제 렌더링·캡처와 브라우저 동작은 프로젝트 끝의 사람 task에서 수동으로 확인한다(`docs/spec/10-verification.md` 5절).
 
-공통 검증 명령은 `agent/config.yaml`의 `verify`에 둔다. 영역별로 추가할 명령과 시점은 `docs/spec/10-verification.md` 4절이다.
+### 검증
+
+공통 검증 명령은 `agent/config.yaml`의 `verify`에 둔다(`make server-test`, `make server-docker-test`, `make web-check`, 에셋 검사 등). 영역별로 추가할 명령과 시점은 `docs/spec/10-verification.md` 4절이다.

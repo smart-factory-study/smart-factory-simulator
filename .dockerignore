@@ -1,0 +1,13 @@
+# spec 09 5절 (A5가 줄 단위로 확인한다)
+**/.venv
+**/node_modules
+web/dist
+data
+pdm-data
+.git
+blender/renders
+blender/sources
+# 이미지에 필요 없는 캐시와 로컬 설정
+**/__pycache__
+**/.pytest_cache
+.env
