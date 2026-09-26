@@ -86,7 +86,7 @@ ANCHORS = {
     },
     "polisher": {},
     "inspection_camera": {
-        # ASSET-4가 모델과 함께 확정한다(수평 위치는 루트 원점 위, 높이는 D-44 범위 안).
+        # ASSET-4가 모델과 함께 정했다: 루트 원점 바로 위, 렌즈 앞면 중심(inspection_camera.py). 높이는 D-44 범위 안.
         "capture_origin": (0.0, 0.0, CAPTURE_ORIGIN_Z),
     },
     "selftest": {

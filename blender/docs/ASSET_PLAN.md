@@ -38,7 +38,7 @@
 
 벨트 속도는 모델에 들어가지 않는다. 다만 장비 위치를 정하는 근거이므로 server 설정의 기본값과 같이 적어 둔다.
 
-기준점 좌표: 컨베이어의 원점(바닥 중심)은 벨트 길이의 가운데다. 그래서 Blender 좌표로 `belt_start`는 x = −`BELT_LENGTH`/2, `belt_end`는 +`BELT_LENGTH`/2이고, `mount_polisher`·`inspect_point`·`mount_camera`의 x는 `belt_start`에서 각 거리만큼 더한 값이다. 이 값(`contract.ANCHORS`)이 3.4절 4번 검사의 기준이다. 롤러 반지름(`ROLLER_RADIUS`, 3.4절 6번)과 `capture_origin` 높이(`CAPTURE_ORIGIN_Z`, 칩 윗면 위 0.30 m 목표, D-44)는 모델 형상 값이라 ASSET-2·ASSET-4가 모델과 함께 정한다. ASSET-2에서 `ROLLER_RADIUS` = 0.04 m(롤러 0.034 m + 벨트 두께 0.006 m, 롤러 축 높이 0.76 m)로 정했다.
+기준점 좌표: 컨베이어의 원점(바닥 중심)은 벨트 길이의 가운데다. 그래서 Blender 좌표로 `belt_start`는 x = −`BELT_LENGTH`/2, `belt_end`는 +`BELT_LENGTH`/2이고, `mount_polisher`·`inspect_point`·`mount_camera`의 x는 `belt_start`에서 각 거리만큼 더한 값이다. 이 값(`contract.ANCHORS`)이 3.4절 4번 검사의 기준이다. 롤러 반지름(`ROLLER_RADIUS`, 3.4절 6번)과 `capture_origin` 높이(`CAPTURE_ORIGIN_Z`, 칩 윗면 위 0.30 m 목표, D-44)는 모델 형상 값이라 ASSET-2·ASSET-4가 모델과 함께 정한다. ASSET-2에서 `ROLLER_RADIUS` = 0.04 m(롤러 0.034 m + 벨트 두께 0.006 m, 롤러 축 높이 0.76 m)로, ASSET-4에서 `CAPTURE_ORIGIN_Z` = 1.112 m(칩 윗면 0.812 m + 0.30 m, 렌즈 앞면 높이)로 정했다. 배치했을 때의 높이·수평 위치는 `check_glb.py --assembly`가 검사한다(3.4절).
 
 이 값에서 칩은 투입 약 13.3초 뒤에 캡처된다. 그래서 시연 중에는 이미지 수가 투입 수보다 약 7개 적다. ARCHITECTURE 11절의 150건 확인은 투입을 멈춘 뒤 마지막 칩이 검사 지점을 지날 때까지 라인을 가동한 뒤에 한다. 검사 지점을 옮기면 이 지연도 함께 바뀐다.
 
@@ -160,6 +160,8 @@ blender/scripts/
 9. **요약 출력**: 노드 계층, 노드별 위치, 삼각형 수, 바운딩 박스, 재질, 파일 크기, sha256을 JSON으로 출력한다. PR 본문과 3.5절 조사에 쓴다.
 
 검사할 노드·기준점·회전 노드·흔드는 노드는 `contract.py`의 `NODES`, `ANCHORS`, `ROTATING`, `SHAKING`이다. 시험용 모델 `selftest`(`_lib/selftest.py`)도 같은 항목을 거친다. stdout은 JSON 하나이고 로그는 stderr로 간다. 종료 코드는 0 통과, 1 실패, 2 사용법·파일 오류다.
+
+조립 검사 `python3 blender/scripts/check_glb.py --assembly`(ASSET-4)는 `exports/`의 conveyor와 inspection_camera를 2.2절처럼 배치하고(카메라 루트 = `mount_camera`), `capture_origin`의 수평(glTF x·z) 위치가 `inspect_point`와 1 mm 안(`capture_offset_xz_m`)이고 칩 윗면(`belt_start` 높이 + `CHIP_SIZE` 두께) 위 높이(`capture_height_above_chip_m`)가 `CAPTURE_HEIGHT_RANGE` 0.20~0.45 m 안인지 본다(D-44). 두 값을 JSON에 낸다.
 
 회전축 검사(6번)는 "축으로 돌렸을 때 흔들리지 않는다"를 데이터로 바꾼 것이다. 실제로 돌려 보는 확인은 web task에서 첫 로드 때 한다.
 
