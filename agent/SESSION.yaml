@@ -11,7 +11,7 @@ steps:
   done: true
 - do: capture/camera.ts(화각·방향·높이 검사)와 tests/camera.test.ts
   check: A2
-  done: false
+  done: true
 - do: capture/bbox.ts(projectBounds)와 tests/bbox.test.ts
   check: A3
   done: false
