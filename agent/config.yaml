@@ -9,6 +9,7 @@ verify:
   - {name: server-unit, run: "make server-test"}
   - {name: server-docker, run: "make server-docker-test"}
   - {name: web, run: "make web-check"}
+  - {name: smoke, run: "make smoke"}
 
 budget:
   verify_attempts: 3            # 같은 검증 항목이 이 횟수만큼 실패하면 멈춘다
