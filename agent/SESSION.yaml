@@ -1,11 +1,11 @@
 task: SRV-4
-phase: plan
+phase: execute
 base_commit: dc88b2899ffa8d51749553cd996ddc0c79f5131a
 started_at: '2026-09-26T02:50:12Z'
 steps:
 - do: 설정 render·capture 절을 config/default.yaml과 pydantic 모델, test_config 기대 dict에 추가(07 10절 값)
   check: server/.venv/bin/python -m pytest -q server/tests/test_config.py
-  done: false
+  done: true
 - do: 'control.py: 제어 공통 처리기(05 4절 공통 부분, source local, command_id local-+12자리, last_command 기록) + test_control.py,
     02 2절 모듈 배치에 반영'
   check: server/.venv/bin/python -m pytest -q server/tests/test_control.py
@@ -23,4 +23,4 @@ steps:
   done: false
 attempts: {}
 evidence: {}
-next_action: phase execute 후 step 1(설정 render·capture)을 Codex에 위임
+next_action: step 2(control.py) 확인 후 commit

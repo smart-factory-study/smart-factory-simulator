@@ -86,3 +86,23 @@ defects:
 # 원본: 04-products.md 4절
 chip:
   size_m: [0.11, 0.08, 0.012]
+
+# 원본: 07-web.md 10절
+render:
+  chip_color: "#1E2124"
+  chip_marking: [SF-D8G, DDR4-3200]
+  rotor_rps: 1.5
+  shake_base_m: 0.0005
+  shake_max_m: 0.006
+  capture_light_intensity: 1.5
+  randomization:
+    enabled: false
+    offset_along_m: 0.01
+    offset_across_m: 0.02
+    yaw_deg: 10
+    light_jitter: 0.15
+capture:
+  width: 640
+  height: 640
+  jpeg_quality: 0.92
+  field_m: 0.16
