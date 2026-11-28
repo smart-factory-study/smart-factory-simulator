@@ -1,0 +1,82 @@
+"""Behavior checks for capture labels and actual recessed defect geometry."""
+import csv
+from pathlib import Path
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from capture import convert_boxes, make_world, patch_mesh
+
+class CaptureTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+    def tearDown(self):
+        self.tmp.cleanup()
+    def boxes(self, rows):
+        path = self.root/"boxes.csv"
+        with path.open("w", newline="") as out:
+            writer = csv.writer(out)
+            writer.writerow(["label", "x_center", "y_center", "width", "height"])
+            writer.writerows(rows)
+        return path
+    def test_pixels_convert_to_yolo_without_changing_class_order(self):
+        self.assertEqual(convert_boxes(self.boxes([[2,320,160,64,32]]),2), [(1,.5,.25,.1,.05)])
+    def test_missing_defect_is_rejected_instead_of_becoming_negative(self):
+        with self.assertRaises(ValueError):
+            convert_boxes(self.boxes([]),1)
+    def test_out_of_frame_and_tiny_boxes_are_rejected(self):
+        for row in ([1,0,20,10,10],[1,100,100,1,10]):
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                convert_boxes(self.boxes([row]),1)
+    def test_normal_label_file_is_empty_and_does_not_label_background(self):
+        self.assertEqual(convert_boxes(self.boxes([[0,320,320,640,640]]),None),[])
+        with self.assertRaises(ValueError):
+            convert_boxes(self.boxes([[1,100,100,20,20]]),None)
+    def test_dent_is_recessed_geometry_not_a_drawn_circle(self):
+        path = self.root/"dent.stl"
+        patch_mesh(path,.01,.01,.003)
+        zs=[float(line.split()[-1]) for line in path.read_text().splitlines() if line.startswith("vertex ")]
+        self.assertAlmostEqual(min(zs),.017)
+        self.assertAlmostEqual(max(zs),.02)
+        normals = [line for line in path.read_text().splitlines() if line.startswith('facet normal ')]
+        self.assertGreater(len(set(normals)), 1)
+    def test_all_scenes_use_native_gazebo_camera_and_matching_label(self):
+        for kind, expected in (("normal",None),("scratch",1),("dent",2),("contamination",3)):
+            folder=self.root/kind
+            folder.mkdir()
+            scene,label=make_world(folder,kind,42)
+            self.assertEqual(label,expected)
+            root=ET.parse(scene).getroot()
+            self.assertEqual(root.find(".//sensor").get("type"),"boundingbox_camera")
+            labels=[int(e.text) for e in root.findall(".//label")]
+            self.assertEqual(labels,[] if expected is None else [expected])
+
+    def varied(self, kind, seed):
+        folder = self.root/f"{kind}-{seed}"
+        folder.mkdir()
+        scene, label = make_world(folder, kind, seed, "varied")
+        return ET.parse(scene).getroot(), label
+    def test_varied_group_shares_camera_and_light_across_classes(self):
+        for seed in range(40000000, 40000020):
+            roots = [self.varied(kind, seed)[0] for kind in ("normal", "scratch", "dent", "contamination")]
+            for path in (".//model[@name='camera']/pose", ".//light[@name='inspection_light']/direction"):
+                self.assertEqual(len({r.find(path).text for r in roots}), 1, (seed, path))
+    def test_varied_defects_stay_on_face_and_vary_between_groups(self):
+        shapes, cameras = set(), set()
+        for seed in range(40000000, 40000060):
+            for kind, expected in (("scratch", 1), ("dent", 2), ("contamination", 3)):
+                root, label = self.varied(kind, seed)
+                self.assertEqual(label, expected)
+                self.assertEqual([int(e.text) for e in root.findall(".//label")], [expected])
+                pose = root.find(".//model[@name='defect']//visual/pose").text.split()
+                x, y = float(pose[0]), float(pose[1])
+                self.assertLessEqual(abs(x), 0.041)
+                self.assertLessEqual(abs(y), 0.034)
+                if kind == "contamination":
+                    shapes.add(root.find(".//model[@name='defect']//visual/geometry")[0].tag)
+            cameras.add(root.find(".//model[@name='camera']/pose").text)
+        self.assertEqual(shapes, {"sphere", "box", "cylinder", "ellipsoid"})
+        self.assertEqual(len(cameras), 60)
+
+if __name__ == "__main__":
+    unittest.main()
