@@ -51,6 +51,35 @@ class CaptureTests(unittest.TestCase):
             labels=[int(e.text) for e in root.findall(".//label")]
             self.assertEqual(labels,[] if expected is None else [expected])
 
+    def test_chip_pair_shares_camera_and_surface_and_labels_only_scratch(self):
+        roots = {}
+        for kind in ("normal", "scratch"):
+            folder = self.root / kind
+            folder.mkdir()
+            scene, label = make_world(folder, kind, 410101, "chip")
+            roots[kind] = ET.parse(scene).getroot()
+            self.assertEqual(label, 1 if kind == "scratch" else None)
+        for query in (".//model[@name='camera']/pose",
+                      ".//visual[@name='surface']/material/diffuse"):
+            self.assertEqual(roots["normal"].findtext(query), roots["scratch"].findtext(query))
+        self.assertIsNone(roots["normal"].find(".//label"))
+        self.assertEqual(roots["scratch"].findtext(".//label"), "1")
+        self.assertTrue((self.root / "scratch" / "scratch.obj").is_file())
+
+    def test_printed_chip_uses_same_texture_for_normal_and_scratch(self):
+        normal, scratch = (self.root / kind for kind in ("normal", "scratch"))
+        normal.mkdir()
+        scratch.mkdir()
+        for folder, kind in ((normal, "normal"), (scratch, "scratch")):
+            scene, label = make_world(folder, kind, 410504, "printed-chip")
+            tree = ET.parse(scene)
+            material = tree.findtext(".//visual[@name='surface']/material/pbr/metal/albedo_map")
+            self.assertEqual(material, (folder / "chip-face.png").as_uri())
+            diffuse = tree.findtext(".//light[@name='inspection_light']/diffuse")
+            self.assertTrue(all(0 <= float(value) <= 1 for value in diffuse.split()))
+            self.assertEqual(label, None if kind == "normal" else 1)
+        self.assertEqual((normal / "chip-face.png").read_bytes(), (scratch / "chip-face.png").read_bytes())
+
     def varied(self, kind, seed):
         folder = self.root/f"{kind}-{seed}"
         folder.mkdir()

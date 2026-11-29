@@ -209,6 +209,100 @@ def demo_scene(folder, parts, defect, surface=None):
     return parts, defect
 
 
+def printed_chip_surface(folder, rng):
+    """Create a shared printed surface with a broad inspection-light gradient."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    width, height = 440, 320
+    center_x = rng.uniform(0.42, 0.61)
+    center_y = rng.uniform(0.38, 0.56)
+    base = rng.uniform(94, 123)
+    peak = rng.uniform(67, 112)
+    image = Image.new("RGB", (width, height))
+    pixels = []
+    for y in range(height):
+        for x in range(width):
+            distance = ((x/width-center_x)/0.42)**2 + ((y/height-center_y)/0.48)**2
+            level = round(base + peak*math.exp(-distance))
+            pixels.append((level, level, min(255, level+3)))
+    image.putdata(pixels)
+    draw = ImageDraw.Draw(image)
+    mark = rng.choice(("SF-D8G", "SF-D16G", "MX-08G", "SF-A8B"))
+    speed = rng.choice(("DDR4-3200", "DDR4-2666", "DDR4-3600"))
+    try:
+        font = ImageFont.truetype("DejaVuSans.ttf", rng.randrange(25, 34))
+    except OSError:
+        font = ImageFont.load_default()
+    ink = rng.randrange(221, 251)
+    x, y = rng.randrange(52, 75), rng.randrange(97, 116)
+    draw.text((x, y), mark, font=font, fill=(ink,)*3)
+    draw.text((x, y+55), speed, font=font, fill=(ink,)*3)
+    draw.ellipse((25, 23, 47, 45), fill=(200, 200, 204))
+    image.save(folder / "chip-face.png")
+    (folder / "aluminum.mtl").write_text(
+        "newmtl aluminum\nKa 0.2 0.2 0.2\nKd 0.85 0.85 0.85\n"
+        "Ks 0.15 0.15 0.15\nNs 30\nillum 2\nmap_Kd chip-face.png\n")
+    mesh = folder / "chip-face.obj"
+    write_surface(mesh, [(-.055,-.04,.02),(.055,-.04,.02),(.055,.04,.02),(-.055,.04,.02)],
+                  [(1,2,3),(1,3,4)])
+    # Rotate the UVs so both printed lines read correctly from the overhead camera.
+    lines = []
+    for line in mesh.read_text().splitlines():
+        if line.startswith("vt "):
+            _, u, v = line.split()
+            line = f"vt {1-float(u)} {1-float(v)}"
+        lines.append(line)
+    mesh.write_text("\n".join(lines) + "\n")
+    face = visual("surface", f"<mesh><uri>{mesh.as_uri()}</uri></mesh>", color="0.70 0.70 0.72")
+    texture_uri = (folder / "chip-face.png").as_uri()
+    material_pbr = (f"<pbr><metal><albedo_map>{texture_uri}</albedo_map>"
+                    "<metalness>0.1</metalness><roughness>0.55</roughness></metal></pbr>")
+    return face.replace("</material>", material_pbr + "</material>")
+
+
+def chip_scene(folder, kind, rng, printed=False):
+    """Build a neutral chip and a separately labeled scratch for the Gazebo camera."""
+    shade = rng.uniform(0.50, 0.72)
+    face = f"{shade:.3f} {shade:.3f} {shade+0.016:.3f}"
+    parts = [
+        visual("package", "<box><size>0.113 0.083 0.016</size></box>", "0 0 0.008 0 0 0", "0.16 0.18 0.20"),
+        visual("surface", "<box><size>0.110 0.080 0.004</size></box>", "0 0 0.018 0 0 0", face),
+        visual("pin_one", "<cylinder><radius>0.0025</radius><length>0.0003</length></cylinder>",
+               "-0.046 0.030 0.02015 0 0 0", "0.59 0.59 0.61"),
+    ]
+    if printed:
+        parts = [parts[0], printed_chip_surface(folder, rng)]
+    if kind == "normal":
+        return parts, ""
+
+    angle = rng.uniform(-math.pi, math.pi)
+    width = rng.uniform(0.00055, 0.00165)
+    length = rng.uniform(0.020, 0.046)
+    cx, cy = rng.uniform(-0.022, 0.022), rng.uniform(-0.012, 0.012)
+    bend = rng.uniform(-0.003, 0.003)
+    vertices = []
+    for i in range(13):
+        t = i / 12
+        x = length * (t - 0.5)
+        y = bend * math.sin(math.pi*t) + (rng.uniform(-0.45*width, 0.45*width) if 0 < i < 12 else 0)
+        thickness = width*rng.uniform(0.65, 1.25)
+        for edge in (-1, 1):
+            v = y + edge*thickness/2
+            vertices.append((cx+x*math.cos(angle)-v*math.sin(angle),
+                             cy+x*math.sin(angle)+v*math.cos(angle), 0.0203))
+    mesh = folder / "scratch.obj"
+    lines = [f"v {x} {y} {z}" for x,y,z in vertices]
+    lines.append("vn 0 0 1")
+    for i in range(1, 24, 2):
+        lines.extend((f"f {i}//1 {i+2}//1 {i+1}//1", f"f {i+1}//1 {i+2}//1 {i+3}//1"))
+    mesh.write_text("\n".join(lines) + "\n")
+    tone = rng.uniform(0.66, 0.95)
+    color = f"{tone:.3f} {tone:.3f} {tone:.3f}"
+    scratch = visual("scratch", f"<mesh><uri>{mesh.as_uri()}</uri></mesh>", color=color)
+    glow = rng.uniform(0.12, 0.32)
+    return parts, scratch.replace("</material>", f"<emissive>{glow} {glow} {glow} 1</emissive></material>")
+
+
 def make_world(folder, kind, seed, profile="baseline"):
     rng = random.Random(seed)
     # Draw shared scene parameters before any class-specific geometry.
@@ -286,10 +380,19 @@ def make_world(folder, kind, seed, profile="baseline"):
             dx = max(rx - 0.041, min(0.041 - rx, dx))
             dy = max(ry - 0.034, min(0.034 - ry, dy))
         metal = True
+    if profile in ("chip", "printed-chip"):
+        yaw = math.pi/2 + rng.uniform(-0.18, 0.18)
+        height = rng.uniform(0.265, 0.30)
+        intensity = rng.uniform(0.35, 0.62)
+        if profile == "printed-chip":
+            intensity = min(1.0, intensity + 0.42)
+    background = "0.68 0.70 0.72" if profile in ("chip", "printed-chip") else "0.02 0.025 0.03"
     # Four strips surround a recessed patch; a separate lower body closes the chip.
     parts = [box("body", 0, 0, 0.008, 0.11, 0.08, 0.016)]
     defect = ""
-    if kind in ("scratch", "dent"):
+    if profile in ("chip", "printed-chip"):
+        parts, defect = chip_scene(folder, kind, rng, printed=profile == "printed-chip")
+    elif kind in ("scratch", "dent"):
         x0, x1, y0, y1 = dx-rx, dx+rx, dy-ry, dy+ry
         parts += [
             box("left", (-0.055+x0)/2, 0, 0.018, x0+0.055, 0.08, 0.004),
@@ -332,7 +435,7 @@ def make_world(folder, kind, seed, profile="baseline"):
       <physics name="physics" type="ignored"><max_step_size>0.01</max_step_size><real_time_factor>1</real_time_factor></physics>
       <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
       <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin>
-      <scene><ambient>0.26 0.26 0.26 1</ambient><background>0.02 0.025 0.03 1</background><shadows>true</shadows></scene>
+      <scene><ambient>0.26 0.26 0.26 1</ambient><background>{background} 1</background><shadows>true</shadows></scene>
       <light name="inspection_light" type="directional"><pose>0 0 1 0 0 0</pose><diffuse>{intensity} {intensity} {intensity} 1</diffuse><specular>0.3 0.3 0.3 1</specular><direction>{light_x} {light_y} -0.75</direction><cast_shadows>true</cast_shadows></light>
       {fill}
       <model name="product"><static>true</static><link name="link">{''.join(parts)}</link></model>
@@ -422,10 +525,12 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("/output/smoke"))
     parser.add_argument("--seed", type=int, default=20261128)
     parser.add_argument("--kind", choices=("normal", *CLASSES))
-    parser.add_argument("--profile", choices=("baseline", "challenge", "demo", "metal", "varied"), default="baseline")
+    parser.add_argument("--profile", choices=("baseline", "challenge", "demo", "metal", "varied", "chip", "printed-chip"), default="baseline")
     parser.add_argument("--per-class", type=int, default=1)
     parser.add_argument("--timeout", type=float, default=90)
     args = parser.parse_args()
+    if args.profile in ("chip", "printed-chip") and args.kind not in ("normal", "scratch"):
+        parser.error("chip profile requires --kind normal or --kind scratch")
     if args.per_class < 1:
         parser.error("--per-class must be positive")
     root = args.output.resolve()

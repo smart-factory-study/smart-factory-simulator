@@ -107,3 +107,26 @@ The dataset runs as ten shards with disjoint seed ranges (about 1.7 hours with a
 Each shard uses `--output /output/varied-v1/<name> --profile varied --timeout 180`.
 Splits are made by seed group in `C:\smart-factory-data\vision\yolov8-varied-v1\prepare.py`
 (85/15 train/val of the pool). The `final-*` seed ranges are never used for fitting or checkpoint selection.
+
+## Bright chip scratch adaptation
+
+Use the Gazebo capture profile 'chip' with '--kind normal' or '--kind scratch'.
+Run both with the same start seed and count for matched normal and scratch
+scenes. Use separate seed ranges for training and validation. These samples
+render narrow bright scratch meshes on a plain chip package. Keep Three.js
+captures outside the training list and use them to measure transfer.
+
+The first experiment generated paired training scenes from seed 410101
+(24 pairs) and paired validation scenes from seed 410201 (8 pairs).
+
+
+## Printed chip scratch adaptation
+
+The 'printed-chip' variant adds rendered package markings and a broad
+brightness gradient to the chip surface. Normal and scratch frames from the
+same seed share the exact surface texture, camera, and illumination.
+
+Generate each kind separately as for the 'chip' profile. The first experiment
+uses 22 complete pairs from seed 410401 for fitting, and 8 pairs from seed 410501 for
+validation. Three.js frames are used only for diagnostic comparison.
+
