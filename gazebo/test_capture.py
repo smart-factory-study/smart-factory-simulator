@@ -80,6 +80,37 @@ class CaptureTests(unittest.TestCase):
             self.assertEqual(label, None if kind == "normal" else 1)
         self.assertEqual((normal / "chip-face.png").read_bytes(), (scratch / "chip-face.png").read_bytes())
 
+    def test_bright_chip_pair_shares_lift_and_scratch_stays_on_face(self):
+        for seed in range(450000, 450040):
+            lifts = {}
+            for kind in ("normal", "scratch"):
+                folder = self.root / f"{kind}-{seed}"
+                folder.mkdir()
+                scene, _ = make_world(folder, kind, seed, "bright-chip")
+                lifts[kind] = ET.parse(scene).findtext(".//visual[@name='surface']/material/emissive")
+            self.assertEqual(lifts["normal"], lifts["scratch"])
+            self.assertGreaterEqual(float(lifts["normal"].split()[0]), 0.5)
+            points = [tuple(map(float, line.split()[1:3]))
+                      for line in (folder / "scratch.obj").read_text().splitlines() if line.startswith("v ")]
+            self.assertTrue(all(abs(x) < 0.055 and abs(y) < 0.04 for x, y in points), seed)
+
+    def test_bright_chip_dent_and_contamination_share_surface_and_stay_on_face(self):
+        for seed in range(452000, 452030):
+            surfaces = set()
+            for kind, meshes in (("normal", ()), ("dent", ("dent-rim.obj", "dent-area.obj")),
+                                 ("contamination", ("contamination.obj", "contamination-halo.obj"))):
+                folder = self.root / f"{kind}-{seed}"
+                folder.mkdir()
+                scene, label = make_world(folder, kind, seed, "bright-chip")
+                root = ET.parse(scene).getroot()
+                surfaces.add(root.findtext(".//visual[@name='surface']/material/emissive"))
+                self.assertEqual(label, None if kind == "normal" else (2 if kind == "dent" else 3))
+                for name in meshes:
+                    points = [tuple(map(float, line.split()[1:3]))
+                              for line in (folder / name).read_text().splitlines() if line.startswith("v ")]
+                    self.assertTrue(all(abs(x) < 0.055 and abs(y) < 0.04 for x, y in points), (seed, name))
+            self.assertEqual(len(surfaces), 1)
+
     def varied(self, kind, seed):
         folder = self.root/f"{kind}-{seed}"
         folder.mkdir()

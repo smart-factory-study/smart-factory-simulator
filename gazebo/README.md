@@ -130,3 +130,33 @@ Generate each kind separately as for the 'chip' profile. The first experiment
 uses 22 complete pairs from seed 410401 for fitting, and 8 pairs from seed 410501 for
 validation. Three.js frames are used only for diagnostic comparison.
 
+
+## Bright chip demo-matched profile (bright-chip)
+
+The 'bright-chip' variant is 'printed-chip' with a uniform emissive lift on the
+surface and a fainter, longer scratch. Its ranges (`BRIGHT_*` in capture.py) were
+tuned so the rendered pixels match the Three.js demo captures, measured with
+`C:\smart-factory-data\vision\demo\scratch-domain-study-v1\measure.py` logic
+(matched normal as reference, pixels >= reference+12 inside the scratch box):
+
+| Median | Three.js (30 scratches) | bright-chip (seed 450051, 12 pairs) | printed-chip |
+|---|---:|---:|---:|
+| Surface luma | 220 | 218 | 110 |
+| Scratch gain over surface | +27 | +28 | +100 |
+| Bright stroke width | 4.1 px | 4.9 px | 3.3 px |
+| Bright stroke length | 119 px | 119 px | 94 px |
+
+'bright-chip' also renders `--kind dent` (a faint light rim arc, 120 degrees, over a
+nearly invisible pit) and `--kind contamination` (a pale lobed residue with satellite
+dots over a nearly invisible halo). The invisible parts make the labeled box span 1.2 r
+and 1.6 r, the same extents as the demo ground truth. Tuned on Three.js captures from
+seed 555001 (`demo/threejs-dev-v1`), changed pixels (>= reference+6) inside the box:
+
+| Median | Three.js dent | bright-chip dent | Three.js residue | bright-chip residue |
+|---|---:|---:|---:|---:|
+| Box width | 63 px | 59 px | 85 px | 86 px |
+| Brightness gain | +10.5 | +21 | +25 | +30.5 |
+
+Generate every kind with the same start seed so the four images of a seed share the
+chip surface, camera and light. Seeds 450001-450062 and 452001-452312 were used for
+tuning; use other ranges for training and validation.

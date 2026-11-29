@@ -209,8 +209,28 @@ def demo_scene(folder, parts, defect, surface=None):
     return parts, defect
 
 
-def printed_chip_surface(folder, rng):
-    """Create a shared printed surface with a broad inspection-light gradient."""
+CHIP_PROFILES = ("chip", "printed-chip", "bright-chip")
+# bright-chip ranges, tuned so rendered surface and scratch luma match Three.js captures.
+BRIGHT_LIFT = (0.52, 0.60)
+BRIGHT_TONE = (0.92, 1.0)
+BRIGHT_GLOW = (0.44, 0.54)
+BRIGHT_LENGTH = (0.028, 0.052)
+BRIGHT_WIDTH = (0.0008, 0.0019)
+# Dent radius is 1.2x the demo range (the demo camera shows the chip about 1.2x larger in pixels); residue keeps it, tuned on box size.
+BRIGHT_RESIDUE_RADIUS = (0.005, 0.012)
+BRIGHT_DENT_RADIUS = (0.0048, 0.0108)
+BRIGHT_RESIDUE_TONE = (0.85, 0.95)
+BRIGHT_RESIDUE_GLOW = (0.40, 0.50)
+BRIGHT_RIM_GLOW = (0.32, 0.44)
+BRIGHT_RIM_DIRECTION = -math.pi/4
+BRIGHT_PIT_TRANSPARENCY = 0.97
+
+
+def printed_chip_surface(folder, rng, lift=0.0):
+    """Create a shared printed surface with a broad inspection-light gradient.
+
+    lift adds a uniform emissive term that brightens the rendered surface.
+    """
     from PIL import Image, ImageDraw, ImageFont
 
     width, height = 440, 320
@@ -257,10 +277,12 @@ def printed_chip_surface(folder, rng):
     texture_uri = (folder / "chip-face.png").as_uri()
     material_pbr = (f"<pbr><metal><albedo_map>{texture_uri}</albedo_map>"
                     "<metalness>0.1</metalness><roughness>0.55</roughness></metal></pbr>")
+    if lift:
+        material_pbr = f"<emissive>{lift:.3f} {lift:.3f} {lift+0.01:.3f} 1</emissive>" + material_pbr
     return face.replace("</material>", material_pbr + "</material>")
 
 
-def chip_scene(folder, kind, rng, printed=False):
+def chip_scene(folder, kind, rng, printed=False, bright=False):
     """Build a neutral chip and a separately labeled scratch for the Gazebo camera."""
     shade = rng.uniform(0.50, 0.72)
     face = f"{shade:.3f} {shade:.3f} {shade+0.016:.3f}"
@@ -271,13 +293,17 @@ def chip_scene(folder, kind, rng, printed=False):
                "-0.046 0.030 0.02015 0 0 0", "0.59 0.59 0.61"),
     ]
     if printed:
-        parts = [parts[0], printed_chip_surface(folder, rng)]
+        # bright: light surface with a faint scratch, matching the Three.js demo captures.
+        lift = rng.uniform(*BRIGHT_LIFT) if bright else 0.0
+        parts = [parts[0], printed_chip_surface(folder, rng, lift)]
     if kind == "normal":
         return parts, ""
+    if kind in ("dent", "contamination"):
+        return parts, bright_mark(folder, kind, rng)
 
     angle = rng.uniform(-math.pi, math.pi)
-    width = rng.uniform(0.00055, 0.00165)
-    length = rng.uniform(0.020, 0.046)
+    width = rng.uniform(*(BRIGHT_WIDTH if bright else (0.00055, 0.00165)))
+    length = rng.uniform(*(BRIGHT_LENGTH if bright else (0.020, 0.046)))
     cx, cy = rng.uniform(-0.022, 0.022), rng.uniform(-0.012, 0.012)
     bend = rng.uniform(-0.003, 0.003)
     vertices = []
@@ -296,11 +322,78 @@ def chip_scene(folder, kind, rng, printed=False):
     for i in range(1, 24, 2):
         lines.extend((f"f {i}//1 {i+2}//1 {i+1}//1", f"f {i+1}//1 {i+2}//1 {i+3}//1"))
     mesh.write_text("\n".join(lines) + "\n")
-    tone = rng.uniform(0.66, 0.95)
+    tone = rng.uniform(*(BRIGHT_TONE if bright else (0.66, 0.95)))
     color = f"{tone:.3f} {tone:.3f} {tone:.3f}"
     scratch = visual("scratch", f"<mesh><uri>{mesh.as_uri()}</uri></mesh>", color=color)
-    glow = rng.uniform(0.12, 0.32)
+    glow = rng.uniform(*(BRIGHT_GLOW if bright else (0.12, 0.32)))
     return parts, scratch.replace("</material>", f"<emissive>{glow} {glow} {glow} 1</emissive></material>")
+
+
+def flat_mesh(path, triangles, z):
+    """Write counter-clockwise (x, y) triangles as an upward-facing OBJ at height z."""
+    lines, faces = ["vn 0 0 1"], []
+    for i, triangle in enumerate(triangles):
+        lines += [f"v {x:.6f} {y:.6f} {z}" for x, y in triangle]
+        faces.append(f"f {3*i+1}//1 {3*i+2}//1 {3*i+3}//1")
+    path.write_text("\n".join(lines + faces) + "\n")
+
+
+def fan(cx, cy, radii):
+    """Triangles of a star-shaped polygon around (cx, cy), one radius per evenly spaced angle."""
+    n = len(radii)
+    ring = [(cx + r*math.cos(2*math.pi*i/n), cy + r*math.sin(2*math.pi*i/n)) for i, r in enumerate(radii)]
+    return [((cx, cy), ring[i], ring[(i+1) % n]) for i in range(n)]
+
+
+def glowing(name, mesh, tone, glow, transparency=0.0):
+    color = f"{tone:.3f} {tone:.3f} {tone:.3f}"
+    out = visual(name, f"<mesh><uri>{mesh.as_uri()}</uri></mesh>", color=color)
+    out = out.replace("</material>", f"<emissive>{glow:.3f} {glow:.3f} {glow:.3f} 1</emissive></material>")
+    return out.replace("</visual>", f"<transparency>{transparency}</transparency></visual>") if transparency else out
+
+
+def bright_mark(folder, kind, rng):
+    """Faint bright-chip dent (light rim arc) or pale lobed contamination residue with satellite dots."""
+    if kind == "contamination":
+        r = rng.uniform(*BRIGHT_RESIDUE_RADIUS)
+        lobes = rng.randint(5, 9)
+        terms = [(m, rng.uniform(0, 0.1), rng.uniform(0, 2*math.pi)) for m in (lobes, lobes+2, 2*lobes+1)]
+        # Keep the whole residue (blob plus dots, 1.6 r) on the 0.110 x 0.080 face.
+        cx = rng.uniform(-0.051 + 1.6*r, 0.051 - 1.6*r)
+        cy = rng.uniform(-0.036 + 1.6*r, 0.036 - 1.6*r)
+        radii = []
+        for i in range(64):
+            phi = 2*math.pi*i/64
+            k = 1 + sum(a*math.sin(m*phi + b) for m, a, b in terms)
+            radii.append(min(1.3*r, max(0.7*r, r*k)))
+        triangles = fan(cx, cy, radii)
+        for _ in range(rng.randint(3, 6)):
+            phi, dist, dot = rng.uniform(0, 2*math.pi), rng.uniform(1.1*r, 1.45*r), rng.uniform(0.05*r, 0.15*r)
+            triangles += fan(cx + dist*math.cos(phi), cy + dist*math.sin(phi), [dot]*12)
+        mesh, halo = folder / "contamination.obj", folder / "contamination-halo.obj"
+        flat_mesh(mesh, triangles, 0.0204)
+        # Nearly invisible halo so the labeled box spans 1.6 r (blob and dots), as in the demo ground truth.
+        flat_mesh(halo, fan(cx, cy, [1.6*r]*32), 0.0203)
+        return (glowing("contamination", mesh, rng.uniform(*BRIGHT_RESIDUE_TONE), rng.uniform(*BRIGHT_RESIDUE_GLOW))
+                + glowing("contamination_halo", halo, 0.5, 0.0, BRIGHT_PIT_TRANSPARENCY))
+    r = rng.uniform(*BRIGHT_DENT_RADIUS)
+    depth = rng.uniform(0.3, 1.0)
+    cx = rng.uniform(-0.051 + 1.2*r, 0.051 - 1.2*r)
+    cy = rng.uniform(-0.036 + 1.2*r, 0.036 - 1.2*r)
+    # Light rim: 120 degree band between 1.05 r and 1.2 r, facing away from the light.
+    start = BRIGHT_RIM_DIRECTION - math.pi/3
+    steps = [start + (2*math.pi/3)*i/16 for i in range(17)]
+    rim = []
+    for a0, a1 in zip(steps, steps[1:]):
+        p = lambda radius, a: (cx + radius*math.cos(a), cy + radius*math.sin(a))
+        rim += [(p(1.05*r, a0), p(1.2*r, a0), p(1.2*r, a1)), (p(1.05*r, a0), p(1.2*r, a1), p(1.05*r, a1))]
+    rim_mesh, area_mesh = folder / "dent-rim.obj", folder / "dent-area.obj"
+    flat_mesh(rim_mesh, rim, 0.0204)
+    # Nearly invisible pit so the labeled box spans the whole dent (1.2 r), as in the demo ground truth.
+    flat_mesh(area_mesh, fan(cx, cy, [1.2*r]*32), 0.0203)
+    gain = rng.uniform(*BRIGHT_RIM_GLOW)
+    return (glowing("dent_rim", rim_mesh, 0.9, gain*depth + BRIGHT_RIM_GLOW[0]*(1-depth))
+            + glowing("dent_area", area_mesh, 0.5, 0.0, BRIGHT_PIT_TRANSPARENCY))
 
 
 def make_world(folder, kind, seed, profile="baseline"):
@@ -380,18 +473,18 @@ def make_world(folder, kind, seed, profile="baseline"):
             dx = max(rx - 0.041, min(0.041 - rx, dx))
             dy = max(ry - 0.034, min(0.034 - ry, dy))
         metal = True
-    if profile in ("chip", "printed-chip"):
+    if profile in CHIP_PROFILES:
         yaw = math.pi/2 + rng.uniform(-0.18, 0.18)
         height = rng.uniform(0.265, 0.30)
         intensity = rng.uniform(0.35, 0.62)
-        if profile == "printed-chip":
+        if profile in ("printed-chip", "bright-chip"):
             intensity = min(1.0, intensity + 0.42)
-    background = "0.68 0.70 0.72" if profile in ("chip", "printed-chip") else "0.02 0.025 0.03"
+    background = "0.68 0.70 0.72" if profile in CHIP_PROFILES else "0.02 0.025 0.03"
     # Four strips surround a recessed patch; a separate lower body closes the chip.
     parts = [box("body", 0, 0, 0.008, 0.11, 0.08, 0.016)]
     defect = ""
-    if profile in ("chip", "printed-chip"):
-        parts, defect = chip_scene(folder, kind, rng, printed=profile == "printed-chip")
+    if profile in CHIP_PROFILES:
+        parts, defect = chip_scene(folder, kind, rng, printed=profile != "chip", bright=profile == "bright-chip")
     elif kind in ("scratch", "dent"):
         x0, x1, y0, y1 = dx-rx, dx+rx, dy-ry, dy+ry
         parts += [
@@ -525,12 +618,13 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("/output/smoke"))
     parser.add_argument("--seed", type=int, default=20261128)
     parser.add_argument("--kind", choices=("normal", *CLASSES))
-    parser.add_argument("--profile", choices=("baseline", "challenge", "demo", "metal", "varied", "chip", "printed-chip"), default="baseline")
+    parser.add_argument("--profile", choices=("baseline", "challenge", "demo", "metal", "varied", *CHIP_PROFILES), default="baseline")
     parser.add_argument("--per-class", type=int, default=1)
     parser.add_argument("--timeout", type=float, default=90)
     args = parser.parse_args()
-    if args.profile in ("chip", "printed-chip") and args.kind not in ("normal", "scratch"):
-        parser.error("chip profile requires --kind normal or --kind scratch")
+    allowed = ("normal", *CLASSES) if args.profile == "bright-chip" else ("normal", "scratch")
+    if args.profile in CHIP_PROFILES and args.kind not in allowed:
+        parser.error(f"{args.profile} profile requires --kind {' or '.join(allowed)}")
     if args.per_class < 1:
         parser.error("--per-class must be positive")
     root = args.output.resolve()
