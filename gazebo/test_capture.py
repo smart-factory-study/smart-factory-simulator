@@ -111,6 +111,28 @@ class CaptureTests(unittest.TestCase):
                     self.assertTrue(all(abs(x) < 0.055 and abs(y) < 0.04 for x, y in points), (seed, name))
             self.assertEqual(len(surfaces), 1)
 
+    def test_demo_chip_mirrors_the_dent_rim_and_keeps_pairs(self):
+        def rim_center(folder):
+            points = [tuple(map(float, line.split()[1:3]))
+                      for line in (folder / "dent-rim.obj").read_text().splitlines() if line.startswith("v ")]
+            return sum(x for x, _ in points) / len(points), sum(y for _, y in points) / len(points)
+        for seed in (453000, 453001, 453002):
+            folders = {}
+            for profile in ("bright-chip", "demo-chip"):
+                for kind in ("normal", "dent"):
+                    folder = folders[profile, kind] = self.root / f"{profile}-{kind}-{seed}"
+                    folder.mkdir()
+                    make_world(folder, kind, seed, profile)
+            self.assertEqual((folders["demo-chip", "normal"] / "chip-face.png").read_bytes(),
+                             (folders["demo-chip", "dent"] / "chip-face.png").read_bytes())
+            self.assertNotEqual((folders["demo-chip", "normal"] / "chip-face.png").read_bytes(),
+                                (folders["bright-chip", "normal"] / "chip-face.png").read_bytes())
+            # Same draws, so the dent centers match and the rims sit on opposite sides.
+            bright, demo = rim_center(folders["bright-chip", "dent"]), rim_center(folders["demo-chip", "dent"])
+            area = [tuple(map(float, line.split()[1:3])) for line in
+                    (folders["demo-chip", "dent"] / "dent-area.obj").read_text().splitlines() if line.startswith("v ")][0]
+            self.assertLess((bright[0]-area[0])*(demo[0]-area[0]) + (bright[1]-area[1])*(demo[1]-area[1]), 0)
+
     def varied(self, kind, seed):
         folder = self.root/f"{kind}-{seed}"
         folder.mkdir()

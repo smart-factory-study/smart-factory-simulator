@@ -160,3 +160,17 @@ seed 555001 (`demo/threejs-dev-v1`), changed pixels (>= reference+6) inside the 
 Generate every kind with the same start seed so the four images of a seed share the
 chip surface, camera and light. Seeds 450001-450062 and 452001-452312 were used for
 tuning; use other ranges for training and validation.
+
+## Demo-chip profile (demo-chip)
+
+'demo-chip' is 'bright-chip' with three more differences from the Three.js demo:
+bold monospace marking text (DejaVu Sans Mono Bold, which is in the capture image), a
+surface texture darkened by 30 with the emissive lift raised by 0.07, and the dent rim
+on the opposite side (`DEMO_*` in capture.py). It uses the same random draws as
+'bright-chip', so a seed gives the same defect position in both profiles.
+
+Models fine-tuned only on 'demo-chip' did not transfer to the Three.js demo (the
+held-out `demo/threejs-fresh-v1` set), so the deployed model also trains on Three.js
+captures from separate seeds (`threejs-adaptation-v1`). Keep this profile for
+reproducing those experiments. Run the unit tests inside the capture image, because
+the font is not installed on Windows.

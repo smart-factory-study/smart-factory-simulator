@@ -209,7 +209,8 @@ def demo_scene(folder, parts, defect, surface=None):
     return parts, defect
 
 
-CHIP_PROFILES = ("chip", "printed-chip", "bright-chip")
+CHIP_PROFILES = ("chip", "printed-chip", "bright-chip", "demo-chip")
+BRIGHT_PROFILES = ("bright-chip", "demo-chip")
 # bright-chip ranges, tuned so rendered surface and scratch luma match Three.js captures.
 BRIGHT_LIFT = (0.52, 0.60)
 BRIGHT_TONE = (0.92, 1.0)
@@ -223,20 +224,27 @@ BRIGHT_RESIDUE_TONE = (0.85, 0.95)
 BRIGHT_RESIDUE_GLOW = (0.40, 0.50)
 BRIGHT_RIM_GLOW = (0.32, 0.44)
 BRIGHT_RIM_DIRECTION = -math.pi/4
+# demo-chip: the rim faces the image lower right as in the demo (bright-chip had it mirrored).
+DEMO_RIM_DIRECTION = BRIGHT_RIM_DIRECTION + math.pi
+# demo-chip: darker texture plus more emissive lift keeps the surface level but raises marking contrast.
+DEMO_TEXTURE_DARKEN = 30
+DEMO_LIFT_BOOST = 0.07
 BRIGHT_PIT_TRANSPARENCY = 0.97
 
 
-def printed_chip_surface(folder, rng, lift=0.0):
+def printed_chip_surface(folder, rng, lift=0.0, mono=False):
     """Create a shared printed surface with a broad inspection-light gradient.
 
     lift adds a uniform emissive term that brightens the rendered surface.
+    mono draws the demo layout: bold monospace lines 14% and 11% of the face width high,
+    left aligned at -0.35 L, centered at +0.12 W and -0.10 W. It uses the same random draws.
     """
     from PIL import Image, ImageDraw, ImageFont
 
     width, height = 440, 320
     center_x = rng.uniform(0.42, 0.61)
     center_y = rng.uniform(0.38, 0.56)
-    base = rng.uniform(94, 123)
+    base = rng.uniform(94, 123) - (DEMO_TEXTURE_DARKEN if mono else 0)
     peak = rng.uniform(67, 112)
     image = Image.new("RGB", (width, height))
     pixels = []
@@ -249,14 +257,22 @@ def printed_chip_surface(folder, rng, lift=0.0):
     draw = ImageDraw.Draw(image)
     mark = rng.choice(("SF-D8G", "SF-D16G", "MX-08G", "SF-A8B"))
     speed = rng.choice(("DDR4-3200", "DDR4-2666", "DDR4-3600"))
-    try:
-        font = ImageFont.truetype("DejaVuSans.ttf", rng.randrange(25, 34))
-    except OSError:
-        font = ImageFont.load_default()
+    size = rng.randrange(25, 34)
     ink = rng.randrange(221, 251)
     x, y = rng.randrange(52, 75), rng.randrange(97, 116)
-    draw.text((x, y), mark, font=font, fill=(ink,)*3)
-    draw.text((x, y+55), speed, font=font, fill=(ink,)*3)
+    if mono:
+        # 1.2x: the demo camera shows the chip about 1.2x larger in pixels.
+        scale, ink, dx, dy = 1.2*size/29.5, 235 + (ink-221)//2, x-63, y-106
+        for text, h, line in ((mark, 0.14, 0.12), (speed, 0.11, -0.10)):
+            font = ImageFont.truetype("DejaVuSansMono-Bold.ttf", round(h*height*scale))
+            draw.text((66+dx, height/2 - line*height + dy), text, font=font, fill=(ink,)*3, anchor="lm")
+    else:
+        try:
+            font = ImageFont.truetype("DejaVuSans.ttf", size)
+        except OSError:
+            font = ImageFont.load_default()
+        draw.text((x, y), mark, font=font, fill=(ink,)*3)
+        draw.text((x, y+55), speed, font=font, fill=(ink,)*3)
     draw.ellipse((25, 23, 47, 45), fill=(200, 200, 204))
     image.save(folder / "chip-face.png")
     (folder / "aluminum.mtl").write_text(
@@ -282,7 +298,7 @@ def printed_chip_surface(folder, rng, lift=0.0):
     return face.replace("</material>", material_pbr + "</material>")
 
 
-def chip_scene(folder, kind, rng, printed=False, bright=False):
+def chip_scene(folder, kind, rng, printed=False, bright=False, mono=False):
     """Build a neutral chip and a separately labeled scratch for the Gazebo camera."""
     shade = rng.uniform(0.50, 0.72)
     face = f"{shade:.3f} {shade:.3f} {shade+0.016:.3f}"
@@ -294,12 +310,12 @@ def chip_scene(folder, kind, rng, printed=False, bright=False):
     ]
     if printed:
         # bright: light surface with a faint scratch, matching the Three.js demo captures.
-        lift = rng.uniform(*BRIGHT_LIFT) if bright else 0.0
-        parts = [parts[0], printed_chip_surface(folder, rng, lift)]
+        lift = (rng.uniform(*BRIGHT_LIFT) + (DEMO_LIFT_BOOST if mono else 0)) if bright else 0.0
+        parts = [parts[0], printed_chip_surface(folder, rng, lift, mono)]
     if kind == "normal":
         return parts, ""
     if kind in ("dent", "contamination"):
-        return parts, bright_mark(folder, kind, rng)
+        return parts, bright_mark(folder, kind, rng, DEMO_RIM_DIRECTION if mono else BRIGHT_RIM_DIRECTION)
 
     angle = rng.uniform(-math.pi, math.pi)
     width = rng.uniform(*(BRIGHT_WIDTH if bright else (0.00055, 0.00165)))
@@ -352,7 +368,7 @@ def glowing(name, mesh, tone, glow, transparency=0.0):
     return out.replace("</visual>", f"<transparency>{transparency}</transparency></visual>") if transparency else out
 
 
-def bright_mark(folder, kind, rng):
+def bright_mark(folder, kind, rng, rim_direction=BRIGHT_RIM_DIRECTION):
     """Faint bright-chip dent (light rim arc) or pale lobed contamination residue with satellite dots."""
     if kind == "contamination":
         r = rng.uniform(*BRIGHT_RESIDUE_RADIUS)
@@ -381,7 +397,7 @@ def bright_mark(folder, kind, rng):
     cx = rng.uniform(-0.051 + 1.2*r, 0.051 - 1.2*r)
     cy = rng.uniform(-0.036 + 1.2*r, 0.036 - 1.2*r)
     # Light rim: 120 degree band between 1.05 r and 1.2 r, facing away from the light.
-    start = BRIGHT_RIM_DIRECTION - math.pi/3
+    start = rim_direction - math.pi/3
     steps = [start + (2*math.pi/3)*i/16 for i in range(17)]
     rim = []
     for a0, a1 in zip(steps, steps[1:]):
@@ -477,14 +493,15 @@ def make_world(folder, kind, seed, profile="baseline"):
         yaw = math.pi/2 + rng.uniform(-0.18, 0.18)
         height = rng.uniform(0.265, 0.30)
         intensity = rng.uniform(0.35, 0.62)
-        if profile in ("printed-chip", "bright-chip"):
+        if profile in ("printed-chip", *BRIGHT_PROFILES):
             intensity = min(1.0, intensity + 0.42)
     background = "0.68 0.70 0.72" if profile in CHIP_PROFILES else "0.02 0.025 0.03"
     # Four strips surround a recessed patch; a separate lower body closes the chip.
     parts = [box("body", 0, 0, 0.008, 0.11, 0.08, 0.016)]
     defect = ""
     if profile in CHIP_PROFILES:
-        parts, defect = chip_scene(folder, kind, rng, printed=profile != "chip", bright=profile == "bright-chip")
+        parts, defect = chip_scene(folder, kind, rng, printed=profile != "chip",
+                                  bright=profile in BRIGHT_PROFILES, mono=profile == "demo-chip")
     elif kind in ("scratch", "dent"):
         x0, x1, y0, y1 = dx-rx, dx+rx, dy-ry, dy+ry
         parts += [
@@ -622,7 +639,7 @@ def main():
     parser.add_argument("--per-class", type=int, default=1)
     parser.add_argument("--timeout", type=float, default=90)
     args = parser.parse_args()
-    allowed = ("normal", *CLASSES) if args.profile == "bright-chip" else ("normal", "scratch")
+    allowed = ("normal", *CLASSES) if args.profile in BRIGHT_PROFILES else ("normal", "scratch")
     if args.profile in CHIP_PROFILES and args.kind not in allowed:
         parser.error(f"{args.profile} profile requires --kind {' or '.join(allowed)}")
     if args.per_class < 1:
